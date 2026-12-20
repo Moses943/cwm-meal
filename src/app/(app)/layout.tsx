@@ -9,11 +9,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen md:flex">
       <input type="checkbox" id="nav" className="peer hidden" />
-      <header className="flex items-center justify-between bg-brand p-3 text-white md:hidden">
+      <header className="flex items-center justify-between bg-brand p-3 text-white md:hidden print:hidden">
         <span className="text-sm font-semibold">CWEMS</span><span className="flex items-center gap-3"><form action="/auth/signout" method="post"><button className="text-sm underline">Sign out</button></form><label htmlFor="nav" className="cursor-pointer text-sm">☰ Menu</label></span>
       </header>
-      <aside className="hidden w-64 shrink-0 bg-white/95 p-4 peer-checked:block md:block md:min-h-screen md:border-r">
-        <div className="mb-4 flex items-center gap-2"><img src="/logo.jpg" alt="" className="h-10 w-10 object-contain" /><div><div className="text-[10px] font-semibold tracking-widest text-brand">CORNERSTONE</div><div className="text-sm font-bold">WIDOWS MINISTRY</div></div></div>
+      <aside className="hidden w-64 shrink-0 bg-white/95 p-4 peer-checked:block md:block md:min-h-screen md:border-r print:!hidden">
+        <div className="mb-4 flex items-center gap-2"><img src="/logo.jpg" alt="" className="h-12 w-12 object-contain" /><div><div className="text-[10px] font-semibold tracking-widest text-brand">CORNERSTONE</div><div className="text-sm font-bold">WIDOWS MINISTRY</div></div></div>
         <nav className="space-y-0.5 text-sm">
           {MODULES.map(m => (
             <Link key={m.slug} href={`/${m.slug}`} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-brand-light">

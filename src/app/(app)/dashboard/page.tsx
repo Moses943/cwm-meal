@@ -1,5 +1,6 @@
 import { requireSession } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
+import { indicators } from '@/lib/data';
 
 // All figures come from v_dashboard_counts (database). Nothing is hardcoded.
 function Ring({ value, total, label }: { value: number; total: number; label: string }) {
@@ -25,6 +26,7 @@ export default async function Dashboard() {
     supabase.from('v_dashboard_counts').select('*').single(),
     supabase.from('programme_cohorts').select('name,target_beneficiaries').eq('is_active', true).order('start_date', { ascending: false }).limit(1).maybeSingle(),
   ]);
+  const ind = await indicators(supabase);
   const target = cohort?.target_beneficiaries ?? 0;
   const cards: [string, number][] = [['Widows mobilised', c?.mobilised ?? 0], ['Registered', c?.registered ?? 0], ['Enrolled', c?.enrolled ?? 0],
     ['Active', c?.active ?? 0], ['Graduates', c?.graduates ?? 0], ['Post-graduation', c?.post_graduation ?? 0]];
@@ -38,7 +40,8 @@ export default async function Dashboard() {
         <Ring value={c?.registered ?? 0} total={target} label="Registered vs target" />
         <Ring value={c?.enrolled ?? 0} total={target} label="Enrolled vs target" />
         <Ring value={c?.graduates ?? 0} total={c?.enrolled ?? 0} label="Graduation rate" />
+        {ind.rows.slice(1, 4).filter((_, i) => i !== 2).map(r => <Ring key={r.name} value={r.value ?? 0} total={r.value === null ? 0 : 100} label={`${r.name} (target ${r.target}%)`} />)}
       </div>
-      <p className="text-xs text-slate-400">Training, welfare, business and follow-up figures will appear here as those modules are built (Phases 3–5).</p>
+      <p className="text-xs text-slate-400">Targets can be changed in System Settings. More indicators are under Monitoring and Evaluation.</p>
     </div>);
 }

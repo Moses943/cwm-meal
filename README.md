@@ -1,6 +1,6 @@
 # CWEMS – Cornerstone Widows Empowerment & Monitoring System
 
-Status: **Phases 1–2 (foundation and registration)**. Other menu items are marked "soon" and open a page that says the module is not built.
+Status: all 25 modules are built and connected to the database. Targets are editable in System Settings.
 
 ## What works now
 - Email/password sign-in (Supabase Auth), password-reset email, all pages behind login.
