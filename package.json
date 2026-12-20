@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:db": "node supabase/tests/migration.test.mjs supabase/migrations/0002_cwems_schema.sql && node supabase/tests/roles.test.mjs"
+    "test:db": "node supabase/tests/migration.test.mjs supabase/migrations/0002_cwems_schema.sql && node supabase/tests/roles.test.mjs && node supabase/tests/modules.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
