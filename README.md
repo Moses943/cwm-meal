@@ -51,3 +51,6 @@ New staff open the sign-in page, tap **Request access**, and create an account. 
 
 ## Step 8 – People, access, accounts, budgets, performance
 Run `supabase/8-people-finance.sql`, expose the new tables/functions in Settings > Data API, then `notify pgrst, 'reload schema';`.
+
+## Step 9
+Run supabase/9-director-approvals.sql after steps 7 and 8. The Project Director may approve their own enrolment, graduation, plan and testimonial requests.

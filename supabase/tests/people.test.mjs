@@ -9,7 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -73,5 +73,13 @@ await su(); await as(U.acc); ok('accounts officer has no general widow-view righ
 ok('accounts officer can still record payments', await has(U.acc, 'finance.record'));
 ok('accounts officer can read payment roster', await throws(() => q(`select * from cwems.payment_roster()`)) === false);
 await as(U.me); ok('M&E cannot read payment roster', await throws(() => q(`select * from cwems.payment_roster()`), /Not allowed/));
+// Director approves own requests; others cannot
+await as(U.dir); const wd = (await q(`select cwems.register_beneficiary('{"full_name":"Dir Widow","nrc":"333333/33/3","approx_age":40,"province":"CB","district":"Chingola","community":"X"}'::jsonb) r`))[0].r;
+const wid = wd.id ?? wd.beneficiary_id;
+await as(U.dir); const en = (await q(`select cwems.request_enrolment('${wid}','${cohort}') id`))[0].id;
+await q(`select cwems.decide_enrolment('${en}',true)`);
+ok('Director can approve own enrolment request', (await q(`select status from cwems.enrolments where id='${en}'`))[0].status === 'approved');
+await su(); const adm = await user('ad@x','system_admin'); await as(adm); ok('Administrator cannot reduce the Director rights', await throws(() => q(`select cwems.set_user_permissions('${U.dir}', array['finance.view'])`), /full rights/));
+await as(U.coord); ok('coordinator cannot approve enrolments', await throws(() => q(`select cwems.decide_enrolment('${en}',true)`)));
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

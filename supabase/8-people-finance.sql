@@ -60,6 +60,7 @@ declare c record; v_default boolean; v_want boolean; v_role cwems.app_role;
 begin
   if not cwems.has_permission('users.manage') then raise exception 'Not permitted' using errcode='42501'; end if;
   if p_user = auth.uid() then raise exception 'You cannot change your own access'; end if;
+  if exists (select 1 from cwems.profiles where id=p_user and role='project_director') then raise exception 'The Project Director always keeps full rights'; end if;
   select role into v_role from cwems.profiles where id = p_user;
   if v_role is null then raise exception 'That person has no role yet. Give them a role first.'; end if;
   if v_role = 'system_admin' and not cwems.has_permission('admin.manage') then raise exception 'Only the Project Director or an Administrator can change an Administrator'; end if;

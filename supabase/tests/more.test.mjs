@@ -9,7 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','7-remaining-modules.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','7-remaining-modules.sql','9-director-approvals.sql','9-director-approvals.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -45,7 +45,7 @@ await as(U.dir); ok('reject needs reason', await throws(() => q(`select cwems.de
 await q(`select cwems.decide_business_plan('${plan.id}',true)`);
 await as(U.coord); await q(`insert into cwems.businesses(beneficiary_id,plan_id,name) values ('${w1}','${plan.id}','Tailoring')`); ok('business created after approval', true);
 await as(U.dir); const plan2 = (await q(`insert into cwems.business_plans(beneficiary_id,business_name) values ('${w1}','Farm') returning id`))[0].id;
-ok('director cannot decide own plan', await throws(() => q(`select cwems.decide_business_plan('${plan2}',true)`), /own plan/));
+await q(`select cwems.decide_business_plan('${plan2}',true)`); ok('director CAN decide own plan', (await q(`select status from cwems.business_plans where id='${plan2}'`))[0].status === 'approved');
 // follow-ups
 await as(U.me); await q(`insert into cwems.follow_ups(beneficiary_id,business_running,monthly_income_zmw) values ('${w1}',true,600)`); ok('follow-up recorded', true);
 ok('future follow-up refused', await throws(() => q(`insert into cwems.follow_ups(beneficiary_id,visit_date) values ('${w1}','2099-01-01')`)));

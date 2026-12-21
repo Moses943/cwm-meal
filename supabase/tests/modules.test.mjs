@@ -32,7 +32,7 @@ await as(U.dir); await q(`select cwems.request_enrolment('${w2}','${cohort}')`);
 await as(U.coord); ok('cohort full', await throws(() => q(`select cwems.request_enrolment('${w3}','${cohort}')`), /COHORT_FULL/));
 await as(U.dir);
 const e2 = (await q(`select id from cwems.enrolments where beneficiary_id='${w2}'`))[0].id;
-ok('director cannot approve own request', await throws(() => q(`select cwems.decide_enrolment('${e2}',true)`), /own request/));
+ok('before step 9 director cannot approve own request', await throws(() => q(`select cwems.decide_enrolment('${e2}',true)`), /own request/));
 ok('reject needs reason', await throws(() => q(`select cwems.decide_enrolment('${e1}',false)`), /reason/));
 await q(`select cwems.decide_enrolment('${e1}',true)`);
 ok('approved widow becomes enrolled', (await q(`select status from cwems.beneficiaries where id='${w1}'`))[0].status === 'enrolled');

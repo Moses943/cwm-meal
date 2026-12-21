@@ -1,5 +1,6 @@
 'use client';
 import { useActionState, useState } from 'react';
+import { formatNrc, nrcDigits } from '@/lib/nrc';
 import { registerBeneficiary, checkNrc, type RegState } from './actions';
 
 const F = ({ l, n, t = 'text', req, hint }: { l: string; n: string; t?: string; req?: boolean; hint?: string }) => (
@@ -8,6 +9,7 @@ const F = ({ l, n, t = 'text', req, hint }: { l: string; n: string; t?: string; 
 export default function RegisterForm({ today }: { today: string }) {
   const [state, action, pending] = useActionState<RegState, FormData>(registerBeneficiary, {});
   const [dup, setDup] = useState(false);
+  const [nrc, setNrc] = useState('');
   if (state.ok) return (
     <div className="rounded-xl border border-green-300 bg-green-50 p-5">
       <p className="font-semibold text-green-800">Registered successfully</p>
@@ -21,8 +23,12 @@ export default function RegisterForm({ today }: { today: string }) {
         <F l="Full name" n="full_name" req />
         <div>
           <label className="label" htmlFor="nrc">NRC number *</label>
-          <input id="nrc" name="nrc" required placeholder="123456/12/1" className={`input ${dup ? 'border-red-500' : ''}`}
-            onChange={() => setDup(false)} onBlur={async e => setDup(await checkNrc(e.target.value))} />
+          <input id="nrc" name="nrc" required inputMode="numeric" autoComplete="off" maxLength={11} pattern="\d{6}/\d{2}/\d" title="9 digits, like 123456/78/9" placeholder="123456/78/9"
+            value={nrc} className={`input ${dup ? 'border-red-500' : ''}`}
+            onChange={e => { setNrc(formatNrc(e.target.value)); setDup(false); }}
+            onPaste={e => { e.preventDefault(); setNrc(formatNrc(e.clipboardData.getData('text'))); setDup(false); }}
+            onBlur={async e => { const v = formatNrc(e.target.value); setNrc(v); setDup(false); if (nrcDigits(v).length === 9) setDup(await checkNrc(v)); }} />
+          {nrc && nrcDigits(nrc).length < 9 && <p className="mt-0.5 text-xs text-amber-700">Type 9 digits. Slashes are added for you ({nrcDigits(nrc).length} of 9).</p>}
           {dup && <p className="mt-0.5 text-xs font-medium text-red-600">This NRC is already registered. You will not be able to save.</p>}
         </div>
         <F l="Date of birth" n="date_of_birth" t="date" /><F l="Or approximate age" n="approx_age" t="number" hint="Date of birth or age is required" />

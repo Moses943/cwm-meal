@@ -17,7 +17,7 @@ export default async function Testimonials({ searchParams }: { searchParams: Pro
       <button className="btn">Save as draft</button></form></Card>}
     <Empty n={data?.length ?? 0} text="No testimonials yet." />
     {(data ?? []).map((t: any) => <Card key={t.id}><div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-semibold">{t.beneficiary?.full_name} <span className="font-normal text-slate-500">· {fmtDate(t.created_at)} · {t.consent_public ? 'public consent' : 'private'}</span></div>
-      <div className="flex items-center gap-2 text-xs"><span className="capitalize">{t.status}</span>{t.status === 'draft' && s.permissions.includes('report.approve') && t.created_by !== s.id &&
+      <div className="flex items-center gap-2 text-xs"><span className="capitalize">{t.status}</span>{t.status === 'draft' && s.permissions.includes('report.approve') && (t.created_by !== s.id || s.role === 'project_director') &&
         <form action={approveTestimonial}><input type="hidden" name="_path" value={P} /><input type="hidden" name="id" value={t.id} /><button className="btn">Approve</button></form>}</div></div>
       <p className="mt-2 whitespace-pre-wrap text-sm">{t.story}</p></Card>)}
   </Page>);

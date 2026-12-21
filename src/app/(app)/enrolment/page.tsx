@@ -39,7 +39,7 @@ export default async function Enrolment({ searchParams }: { searchParams: Promis
       <section><h2 className="mb-2 font-semibold">Waiting for approval</h2>
         {pending.map(e => (<form key={e.id} action={decideEnrolment} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3 text-sm">
           <input type="hidden" name="id" value={e.id} /><span className="flex-1">{nm(e)} → {(e as any).cohort?.name}{e.requested_by === s.id && <em className="ml-2 text-xs text-amber-600">your request – someone else must approve</em>}</span>
-          {can('enrolment.approve') && e.requested_by !== s.id && <><input name="reason" placeholder="Reason (if rejecting)" className="input w-48" />
+          {can('enrolment.approve') && (e.requested_by !== s.id || s.role === 'project_director') && <><input name="reason" placeholder="Reason (if rejecting)" className="input w-48" />
             <button name="decision" value="approve" className="btn">Approve</button><button name="decision" value="reject" className="rounded-md border px-3 py-1.5 text-sm">Reject</button></>}</form>))}
         {!pending.length && <p className="text-sm text-slate-400">Nothing waiting.</p>}</section>
       <section><h2 className="mb-2 font-semibold">All enrolments</h2>
