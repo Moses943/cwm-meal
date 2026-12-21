@@ -7,16 +7,12 @@ export default async function Certificate({ params }: { params: Promise<{ id: st
   const { data: g } = await db.from('graduations').select('certificate_no,graduation_date,beneficiary:beneficiaries(full_name),cohort:programme_cohorts(name)').eq('id', id).eq('status', 'approved').maybeSingle();
   if (!g) notFound();
   const d = new Date(g.graduation_date as string).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const b: any = g.beneficiary, c: any = g.cohort;
-  return (<div className="space-y-3"><PrintButton />
-    <div className="mx-auto max-w-3xl border-8 border-double border-yellow-600 bg-white p-8 text-center text-slate-800 print:border-8">
-      <img src="/logo.jpg" alt="" className="mx-auto h-28 w-28 object-contain" />
-      <div className="mt-2 text-sm font-semibold tracking-widest text-brand">CORNERSTONE WIDOWS MINISTRY</div>
-      <h1 className="mt-4 font-serif text-4xl font-bold">Certificate of Graduation</h1>
-      <p className="mt-6">This is to certify that</p>
-      <p className="my-3 font-serif text-3xl font-bold">{b?.full_name}</p>
-      <p>has successfully completed the six-month Widows Empowerment Programme ({c?.name}) and graduated on {d}.</p>
-      <p className="mt-2 italic text-slate-600">“Empowered Widows, Transformed Lives” · Psalm 34:18</p>
-      <div className="mt-12 grid grid-cols-2 gap-8 text-xs"><div className="border-t pt-1">Project Director</div><div className="border-t pt-1">Founder</div></div>
-      <p className="mt-6 text-xs text-slate-500">Certificate No. {g.certificate_no}</p></div></div>);
+  const b: any = g.beneficiary;
+  return (<div className="space-y-3">
+    <style>{`.cwems-letterhead{display:none!important}@page{size:A4 landscape;margin:0}@media print{body{background:#fff!important}main{padding:0!important}.cert{width:297mm!important;max-width:none!important;height:210mm!important}}`}</style>
+    <div className="print:hidden"><PrintButton /></div>
+    <div className="cert relative mx-auto w-full max-w-4xl overflow-hidden bg-white shadow" style={{ aspectRatio: '1536 / 1024', backgroundImage: 'url(/certificate-template.jpg)', backgroundSize: '100% 100%' }}>
+      <div className="absolute left-[16%] right-[16%] text-center font-serif font-bold italic text-slate-900" style={{ top: '45.2%', fontSize: 'clamp(16px, 3.4vw, 40px)', lineHeight: 1.1 }}>{b?.full_name}</div>
+      <div className="absolute left-[80%] w-[19%] text-right text-white" style={{ top: '94.6%', fontSize: 'clamp(6px, 0.8vw, 10px)', lineHeight: 1.25 }}>No. {g.certificate_no}<br />Awarded {d}</div>
+    </div></div>);
 }

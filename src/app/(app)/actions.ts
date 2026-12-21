@@ -92,3 +92,26 @@ export async function addCohort(fd: FormData) {
   const { error } = await (await db()).from('programme_cohorts').insert({ name: txt(fd.get('name')) ?? '', start_date: txt(fd.get('start')), target_beneficiaries: num(fd.get('target')) ?? 20 });
   await done(fd, error, 'Cohort created.');
 }
+
+export async function addTxn(fd: FormData) {
+  const { error } = await (await db()).from('finance_transactions').insert({ kind: String(fd.get('kind')), txn_date: txt(fd.get('date')) ?? undefined, category: txt(fd.get('category')) ?? '', description: txt(fd.get('description')) ?? '', amount_zmw: num(fd.get('amount')) ?? 0, cohort_id: txt(fd.get('cohort')), counterparty: txt(fd.get('counterparty')), reference: txt(fd.get('reference')) });
+  await done(fd, error, 'Entry recorded. The Project Director must approve it.');
+}
+export async function approveTxn(fd: FormData) {
+  const { error } = await (await db()).from('finance_transactions').update({ status: 'approved' }).eq('id', String(fd.get('id')));
+  await done(fd, error, 'Entry approved.');
+}
+export async function reverseTxn(fd: FormData) {
+  const { error } = await (await db()).from('finance_transactions').update({ status: 'reversed', reversal_reason: txt(fd.get('reason')) }).eq('id', String(fd.get('id')));
+  await done(fd, error, 'Entry reversed.');
+}
+export async function saveBudget(fd: FormData) {
+  const supa = await db(); const cohort = txt(fd.get('cohort')); const category = txt(fd.get('category')) ?? ''; const amount = num(fd.get('amount')) ?? 0;
+  let q = supa.from('budgets').select('id').ilike('category', category.replace(/[%_]/g, ''));
+  q = cohort ? q.eq('cohort_id', cohort) : q.is('cohort_id', null);
+  const { data: existing } = await q.maybeSingle();
+  const { error } = existing
+    ? await supa.from('budgets').update({ amount_zmw: amount, notes: txt(fd.get('notes')) }).eq('id', existing.id)
+    : await supa.from('budgets').insert({ cohort_id: cohort, category, amount_zmw: amount, notes: txt(fd.get('notes')) });
+  await done(fd, error, 'Budget saved.');
+}

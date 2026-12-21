@@ -21,7 +21,7 @@ export default async function Beneficiaries({ searchParams }: { searchParams: Pr
       <div className="overflow-x-auto rounded-xl border bg-white">
         <table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>
           {['ID', 'Name', 'District', 'Community', 'Status', 'Registered'].map(h => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
-          <tbody>{(data ?? []).map(b => (<tr key={b.id} className="border-t"><td className="px-3 py-2 font-mono text-xs">{b.beneficiary_no}</td><td className="px-3 py-2">{b.full_name}</td>
+          <tbody>{(data ?? []).map(b => (<tr key={b.id} className="border-t"><td className="px-3 py-2 font-mono text-xs">{b.beneficiary_no}</td><td className="px-3 py-2"><Link className="text-brand underline" href={`/progress?w=${b.id}`}>{b.full_name}</Link></td>
             <td className="px-3 py-2">{b.district}</td><td className="px-3 py-2">{b.community}</td><td className="px-3 py-2 capitalize">{b.status.replace('_', ' ')}</td><td className="px-3 py-2">{fmt(b.registration_date)}</td></tr>))}
             {!data?.length && <tr><td colSpan={6} className="px-3 py-8 text-center text-slate-400">No beneficiaries found.</td></tr>}</tbody></table>
       </div>

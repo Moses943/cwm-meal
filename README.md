@@ -48,3 +48,6 @@ Recording and approving money are always separate people.
 
 ## Adding staff
 New staff open the sign-in page, tap **Request access**, and create an account. They see nothing until the Project Director opens **Staff and User Management** and gives them a role. The Director can also deactivate staff. The Project Director and the Administrator can create or change an Administrator.
+
+## Step 8 – People, access, accounts, budgets, performance
+Run `supabase/8-people-finance.sql`, expose the new tables/functions in Settings > Data API, then `notify pgrst, 'reload schema';`.

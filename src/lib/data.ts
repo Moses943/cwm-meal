@@ -38,3 +38,5 @@ export async function indicators(db: any) {
       { name: 'Widows with a running business', value: pct((biz ?? []).length, (enr ?? []).length), target: st.target_business_rate, note: `${(biz ?? []).length} of ${(enr ?? []).length} enrolled` },
       { name: 'Average income increase (baseline to endline)', value: incomeUp, target: st.target_income_increase_pct, note: `${ups.length} widows with both assessments` }] };
 }
+export const EXPENSE_CATEGORIES = ['Welfare support', 'Staff payments', 'Food packages', 'Training', 'Transport', 'Business start-up capital', 'Administration', 'Monitoring and evaluation', 'Other expense'];
+export const INCOME_CATEGORIES = ['Donation', 'Church support', 'Grant', 'Other income'];

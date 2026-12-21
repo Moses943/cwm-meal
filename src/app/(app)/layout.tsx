@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <aside className="hidden w-64 shrink-0 bg-white/95 p-4 peer-checked:block md:block md:min-h-screen md:border-r print:!hidden">
         <div className="mb-4 flex items-center gap-2"><img src="/logo.jpg" alt="" className="h-12 w-12 object-contain" /><div><div className="text-[10px] font-semibold tracking-widest text-brand">CORNERSTONE</div><div className="text-sm font-bold">WIDOWS MINISTRY</div></div></div>
         <nav className="space-y-0.5 text-sm">
-          {MODULES.map(m => (
+          {MODULES.filter(m => !m.needs || m.needs.some(n => s.permissions.includes(n))).map(m => (
             <Link key={m.slug} href={`/${m.slug}`} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-brand-light">
               <span>{m.label}</span>{m.status === 'planned' && <span className="text-[10px] text-slate-400">soon</span>}
             </Link>))}
@@ -25,7 +25,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <form action="/auth/signout" method="post"><button className="mt-2 underline">Sign out</button></form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+      <main className="min-w-0 flex-1 p-4 md:p-6">
+        <div className="cwems-letterhead mb-4 hidden items-center gap-3 border-b-2 border-green-800 pb-2 print:flex"><img src="/logo.jpg" alt="" className="h-16 w-16 object-contain" /><div><div className="text-lg font-bold tracking-wide text-green-900">CORNERSTONE WIDOWS MINISTRY</div><div className="text-xs italic text-slate-600">Empowered Widows, Transformed Lives · Psalm 34:18</div><div className="text-xs text-slate-500">Printed {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div></div></div>
+        {children}</main>
     </div>
   );
 }

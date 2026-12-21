@@ -6,6 +6,8 @@ export default async function Pending({ searchParams }: { searchParams: Promise<
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
+  const { data: claimed } = await supabase.rpc('claim_invite');
+  if (claimed) redirect('/dashboard');
   return (
     <main className="flex min-h-screen items-center justify-center p-4"><div className="w-full max-w-sm space-y-3 rounded-2xl border bg-white p-6 text-center shadow-sm">
       <img src="/logo.jpg" alt="Cornerstone Widows" className="mx-auto mb-2 h-24 w-24 object-contain" /><div className="text-xs font-semibold tracking-widest text-brand">CORNERSTONE WIDOWS MINISTRY</div>

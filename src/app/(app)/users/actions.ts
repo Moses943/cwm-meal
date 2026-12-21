@@ -3,8 +3,8 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { supabaseServer } from '@/lib/supabase/server';
 
-const back = (msg: string, ok = false) => redirect(`/users?${ok ? 'ok' : 'err'}=${encodeURIComponent(msg)}`);
-const clean = (m: string) => m.replace(/^.*?(No account|Only an|You cannot|You are not|Not permitted)/, '$1');
+const back = (msg: string, ok = false, to = '/users') => redirect(`${to}?${ok ? 'ok' : 'err'}=${encodeURIComponent(msg)}`);
+const clean = (m: string) => m.replace(/^.*?(No account|Only an|Only the|You cannot|You are not|Not permitted|That person|Name and email)/, '$1');
 
 export async function grantRole(fd: FormData) {
   const email = String(fd.get('email') ?? '').trim(), name = String(fd.get('name') ?? '').trim(), role = String(fd.get('role') ?? '');
@@ -14,9 +14,26 @@ export async function grantRole(fd: FormData) {
   revalidatePath('/users'); back(`Access given to ${name}.`, true);
 }
 
+export async function inviteStaff(fd: FormData) {
+  const email = String(fd.get('email') ?? '').trim(), name = String(fd.get('name') ?? '').trim(), role = String(fd.get('role') ?? '');
+  if (!email || !name || !role) back('Name, email and role are required.');
+  const { data, error } = await (await supabaseServer()).rpc('invite_staff', { p_email: email, p_full_name: name, p_role: role });
+  if (error) back(clean(error.message));
+  revalidatePath('/users');
+  back(data === 'active' ? `${name} already had an account and now has access.` : `${name} is added. When they sign up with ${email}, they will get access automatically.`, true);
+}
+
 export async function updateStaff(fd: FormData) {
   const id = String(fd.get('id')), role = String(fd.get('role')), active = fd.get('active') === 'on';
   const { error } = await (await supabaseServer()).from('profiles').update({ role, is_active: active }).eq('id', id);
   if (error) back(clean(error.message));
   revalidatePath('/users'); back('Saved.', true);
+}
+
+export async function saveAccess(fd: FormData) {
+  const id = String(fd.get('id')); const to = `/users/${id}`;
+  const allow = fd.getAll('allow').map(String);
+  const { error } = await (await supabaseServer()).rpc('set_user_permissions', { p_user: id, p_allow: allow });
+  if (error) back(clean(error.message), false, to);
+  revalidatePath(to); back('Access saved.', true, to);
 }

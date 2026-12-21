@@ -2,7 +2,7 @@ import { requireSession } from '@/lib/auth';
 import { Page, Card } from '@/components/ui';
 const TABLES: [string, string][] = [['beneficiaries', 'Beneficiary profiles'], ['enrolments', 'Enrolments'], ['training_sessions', 'Training sessions'], ['training_attendance', 'Attendance'], ['training_assessments', 'Training scores'],
   ['welfare_payments', 'Welfare payments'], ['food_distributions', 'Food distributions'], ['assessments', 'Baseline and endline'], ['business_plans', 'Business plans'], ['businesses', 'Businesses'], ['follow_ups', 'Follow-ups'],
-  ['testimonials', 'Testimonials'], ['graduations', 'Graduations and certificates'], ['post_graduation_checks', 'Post-graduation checks'], ['mobilisation_contacts', 'Mobilisation contacts'], ['audit_logs', 'Audit log']];
+  ['testimonials', 'Testimonials'], ['graduations', 'Graduations and certificates'], ['post_graduation_checks', 'Post-graduation checks'], ['mobilisation_contacts', 'Mobilisation contacts'], ['finance_transactions', 'Financial records'], ['budgets', 'Budgets'], ['audit_logs', 'Audit log']];
 export default async function Backup() {
   const s = await requireSession(); const can = s.permissions.includes('settings.manage');
   return (<Page title="Backup and Data Export">
