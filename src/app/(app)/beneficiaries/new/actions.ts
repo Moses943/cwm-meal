@@ -21,8 +21,12 @@ export async function registerBeneficiary(_: RegState, fd: FormData): Promise<Re
   if (!payload.date_of_birth && !payload.approx_age) return { error: 'Enter date of birth or age.' };
   if (!payload.province || !payload.district || !payload.community) return { error: 'Province, district and community are required.' };
 
+  const extraKeys = ['address', 'phone2', 'next_of_kin', 'next_of_kin_contact', 'highest_qualification', 'literacy', 'previous_training', 'runs_business', 'business_type', 'business_location', 'business_income', 'business_experience', 'business_challenges', 'wants_business', 'land_access', 'owns_land', 'farming_now', 'crops', 'farming_experience', 'water_access', 'farming_equipment', 'livestock_now', 'livestock_types', 'livestock_experience', 'animal_shelter', 'livestock_training_needs'];
+  const extra: Record<string, string> = {}; for (const k of extraKeys) if (g(k)) extra[k] = g(k);
+  const programmes = fd.getAll('programmes').map(String);
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.rpc('register_beneficiary', { p: payload });
+  let { data, error } = await supabase.rpc('register_full', { p: payload, p_data: extra, p_programmes: programmes });
+  if (error && /register_full|schema cache/i.test(error.message)) ({ data, error } = await supabase.rpc('register_beneficiary', { p: payload }));   // step 10 not run yet
   if (error) {
     if (error.message.includes('DUPLICATE_NRC')) return { duplicate: true, error: 'This NRC number is already registered. The record was NOT saved.' };
     if (error.message.includes('Invalid NRC')) return { error: 'Invalid NRC. Use the format 123456/12/1.' };

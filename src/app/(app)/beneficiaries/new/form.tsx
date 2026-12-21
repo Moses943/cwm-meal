@@ -3,6 +3,14 @@ import { useActionState, useState } from 'react';
 import { formatNrc, nrcDigits } from '@/lib/nrc';
 import { registerBeneficiary, checkNrc, type RegState } from './actions';
 
+const YN = ({ l, n }: { l: string; n: string }) => (
+  <div><label className="label" htmlFor={n}>{l}</label><select id={n} name={n} className="input" defaultValue=""><option value="">–</option><option>Yes</option><option>No</option></select></div>);
+const T = ({ l, n, rows = 2 }: { l: string; n: string; rows?: number }) => (
+  <div className="md:col-span-2"><label className="label" htmlFor={n}>{l}</label><textarea id={n} name={n} rows={rows} className="input" /></div>);
+const Sec = ({ t, children }: { t: string; children: React.ReactNode }) => (
+  <details open className="rounded-xl border bg-white"><summary className="cursor-pointer rounded-t-xl bg-brand-light px-3 py-2 text-sm font-semibold">{t}</summary><div className="grid gap-3 p-3 md:grid-cols-2">{children}</div></details>);
+const ageOf = (d: string) => { if (!d) return ''; const b = new Date(d), n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--; return a >= 0 && a < 120 ? String(a) : ''; };
+const PROGRAMMES = ['Entrepreneurship', 'Farming', 'Livestock Farming', 'Tailoring'];
 const F = ({ l, n, t = 'text', req, hint }: { l: string; n: string; t?: string; req?: boolean; hint?: string }) => (
   <div><label className="label" htmlFor={n}>{l}{req && ' *'}</label><input id={n} name={n} type={t} required={req} className="input" min={t === 'number' ? 0 : undefined} />{hint && <p className="mt-0.5 text-[11px] text-slate-400">{hint}</p>}</div>);
 
@@ -10,6 +18,7 @@ export default function RegisterForm({ today }: { today: string }) {
   const [state, action, pending] = useActionState<RegState, FormData>(registerBeneficiary, {});
   const [dup, setDup] = useState(false);
   const [nrc, setNrc] = useState('');
+  const [dob, setDob] = useState('');
   if (state.ok) return (
     <div className="rounded-xl border border-green-300 bg-green-50 p-5">
       <p className="font-semibold text-green-800">Registered successfully</p>
@@ -17,9 +26,10 @@ export default function RegisterForm({ today }: { today: string }) {
       <a href="/beneficiaries/new" className="btn mt-3 inline-block">Register another</a>
     </div>);
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} className="space-y-4">
       {state.error && <div className={`rounded-lg border p-3 text-sm font-medium ${state.duplicate ? 'border-red-400 bg-red-50 text-red-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>{state.error}</div>}
-      <section className="grid gap-3 md:grid-cols-2">
+      <p className="text-xs text-slate-500">Only the fields marked * are required. Everything else can be left empty and added later.</p>
+      <Sec t="A. Personal information">
         <F l="Full name" n="full_name" req />
         <div>
           <label className="label" htmlFor="nrc">NRC number *</label>
@@ -31,19 +41,42 @@ export default function RegisterForm({ today }: { today: string }) {
           {nrc && nrcDigits(nrc).length < 9 && <p className="mt-0.5 text-xs text-amber-700">Type 9 digits. Slashes are added for you ({nrcDigits(nrc).length} of 9).</p>}
           {dup && <p className="mt-0.5 text-xs font-medium text-red-600">This NRC is already registered. You will not be able to save.</p>}
         </div>
-        <F l="Date of birth" n="date_of_birth" t="date" /><F l="Or approximate age" n="approx_age" t="number" hint="Date of birth or age is required" />
-        <F l="Phone number" n="phone" t="tel" /><F l="Alternative contact" n="alt_contact" t="tel" />
+        <div><label className="label" htmlFor="date_of_birth">Date of birth</label><input id="date_of_birth" name="date_of_birth" type="date" max={today} className="input" value={dob} onChange={e => setDob(e.target.value)} /></div>
+        <div><label className="label" htmlFor="approx_age">Age {dob ? '(worked out automatically)' : '(if date of birth is not known)'}</label><input id="approx_age" name="approx_age" type="number" min="15" max="120" className="input" value={dob ? ageOf(dob) : undefined} readOnly={!!dob} key={dob ? 'auto' : 'manual'} /></div>
+        <div className="md:col-span-2"><label className="label" htmlFor="address">Residential address</label><input id="address" name="address" className="input" /></div>
         <F l="Province" n="province" req /><F l="District" n="district" req /><F l="Community" n="community" req />
-        <F l="Registration date" n="registration_date" t="date" />
-      </section>
-      <section className="grid gap-3 md:grid-cols-3">
+        <F l="Phone number 1" n="phone" t="tel" /><F l="Phone number 2" n="phone2" t="tel" /><F l="Alternative contact" n="alt_contact" t="tel" />
         <F l="Number of children" n="number_of_children" t="number" /><F l="Number of dependants" n="number_of_dependants" t="number" /><F l="Household size" n="household_size" t="number" />
-      </section>
-      <section className="grid gap-3 md:grid-cols-2">
-        <F l="Educational background" n="education_background" /><F l="Employment status" n="employment_status" />
-        <F l="Existing income sources" n="income_sources" /><F l="Existing business" n="existing_business" />
+        <F l="Next of kin" n="next_of_kin" /><F l="Next of kin contact" n="next_of_kin_contact" t="tel" />
+        <div><label className="label" htmlFor="registration_date">Registration date</label><input id="registration_date" name="registration_date" type="date" defaultValue={today} max={today} className="input" /></div>
+      </Sec>
+      <Sec t="B. Education background">
+        <div><label className="label" htmlFor="education_background">Education level</label><select id="education_background" name="education_background" className="input" defaultValue=""><option value="">–</option>{['No formal education', 'Primary', 'Junior secondary', 'Senior secondary', 'Certificate', 'Diploma', 'Degree', 'Other'].map(o => <option key={o}>{o}</option>)}</select></div>
+        <F l="Highest qualification" n="highest_qualification" />
+        <div><label className="label" htmlFor="literacy">Literacy level</label><select id="literacy" name="literacy" className="input" defaultValue=""><option value="">–</option>{['Can read and write', 'Can read only', 'Cannot read or write'].map(o => <option key={o}>{o}</option>)}</select></div>
+        <F l="Previous training" n="previous_training" />
+      </Sec>
+      <Sec t="C. Economic and business background">
+        <YN l="Currently operating a business?" n="runs_business" /><F l="Business name" n="existing_business" />
+        <F l="Business type" n="business_type" /><F l="Business location" n="business_location" />
+        <F l="Monthly business income (ZMW)" n="business_income" t="number" /><F l="Other income sources" n="income_sources" />
+        <F l="Employment status" n="employment_status" /><YN l="Previous business experience?" n="business_experience" />
+        <T l="Business challenges" n="business_challenges" /><YN l="Interested in starting a business?" n="wants_business" />
         <F l="Skills" n="skills" /><F l="Business interests" n="business_interests" />
-      </section>
-      <button className="btn" disabled={pending || dup}>{pending ? 'Saving…' : 'Register widow'}</button>
+      </Sec>
+      <Sec t="D. Farming background">
+        <YN l="Access to land?" n="land_access" /><YN l="Owns land?" n="owns_land" /><YN l="Currently farming?" n="farming_now" />
+        <F l="Types of crops" n="crops" /><F l="Farming experience" n="farming_experience" /><YN l="Access to water?" n="water_access" />
+        <T l="Farming equipment requirements" n="farming_equipment" />
+      </Sec>
+      <Sec t="E. Livestock background">
+        <YN l="Currently keeping livestock?" n="livestock_now" /><F l="Types of livestock" n="livestock_types" />
+        <F l="Previous livestock experience" n="livestock_experience" /><YN l="Access to animal shelter?" n="animal_shelter" />
+        <T l="Livestock training requirements" n="livestock_training_needs" />
+      </Sec>
+      <Sec t="Training programmes (tick one or more)">
+        <div className="md:col-span-2 grid gap-2 sm:grid-cols-2">{PROGRAMMES.map(p => <label key={p} className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" name="programmes" value={p} className="h-5 w-5" />{p}</label>)}</div>
+      </Sec>
+      <button className="btn w-full md:w-auto" disabled={pending || dup}>{pending ? 'Saving…' : 'Register widow'}</button>
     </form>);
 }

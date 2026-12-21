@@ -54,3 +54,6 @@ Run `supabase/8-people-finance.sql`, expose the new tables/functions in Settings
 
 ## Step 9
 Run supabase/9-director-approvals.sql after steps 7 and 8. The Project Director may approve their own enrolment, graduation, plan and testimonial requests.
+
+## Step 10
+Run supabase/10-registration-form.sql (full registration form, programmes). Expose beneficiary_profiles, beneficiary_programmes and register_full in the Data API, then reload the schema.

@@ -9,7 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -81,5 +81,15 @@ await q(`select cwems.decide_enrolment('${en}',true)`);
 ok('Director can approve own enrolment request', (await q(`select status from cwems.enrolments where id='${en}'`))[0].status === 'approved');
 await su(); const adm = await user('ad@x','system_admin'); await as(adm); ok('Administrator cannot reduce the Director rights', await throws(() => q(`select cwems.set_user_permissions('${U.dir}', array['finance.view'])`), /full rights/));
 await as(U.coord); ok('coordinator cannot approve enrolments', await throws(() => q(`select cwems.decide_enrolment('${en}',true)`)));
+// full registration form
+await as(U.dir);
+const rf = (await q(`select cwems.register_full('{"full_name":"Form Widow","nrc":"444444/44/4","approx_age":45,"province":"CB","district":"Chingola","community":"Y"}'::jsonb, '{"next_of_kin":"Son","crops":"Maize"}'::jsonb, array['Farming','Tailoring']) r`))[0].r;
+ok('register_full returns an id and number', !!rf.id && /CWM-/.test(rf.beneficiary_no));
+ok('each programme stored separately', (await q(`select count(*)::int n from cwems.beneficiary_programmes where beneficiary_id='${rf.id}'`))[0].n === 2);
+ok('extra details stored', (await q(`select data->>'next_of_kin' k from cwems.beneficiary_profiles where beneficiary_id='${rf.id}'`))[0].k === 'Son');
+ok('duplicate NRC refused through register_full', await throws(() => q(`select cwems.register_full('{"full_name":"Dup","nrc":"444444444","approx_age":45,"province":"CB","district":"C","community":"Y"}'::jsonb,'{}'::jsonb,array[]::text[])`), /DUPLICATE_NRC/));
+ok('duplicate leaves no half-saved widow', (await q(`select count(*)::int n from cwems.beneficiaries where full_name='Dup'`))[0].n === 0);
+ok('unknown programme refused', await throws(() => q(`select cwems.register_full('{"full_name":"Bad Prog","nrc":"555555/55/5","approx_age":45,"province":"CB","district":"C","community":"Y"}'::jsonb,'{}'::jsonb,array['Pottery'])`)));
+await as(U.me); ok('M&E cannot register', await throws(() => q(`select cwems.register_full('{"full_name":"No","nrc":"666666/66/6","approx_age":45,"province":"CB","district":"C","community":"Y"}'::jsonb,'{}'::jsonb,array[]::text[])`), /Not permitted/));
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
