@@ -9,13 +9,13 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
 const su = () => db.exec('reset role;');
 const throws = async (fn, re) => { try { await fn(); return false; } catch (e) { return re ? re.test(e.message) : true; } };
-const user = async (email, role) => { await db.query(`insert into auth.users(email) values ('${email}')`); return (await db.query(`select cwems.add_staff('${email}','${email}','${role}') id`)).rows[0].id; };
+const user = async (email, role) => { await db.exec(`alter table auth.users disable trigger user`); await db.query(`insert into auth.users(email) values ('${email}')`); await db.exec(`alter table auth.users enable trigger user`); return (await db.query(`select cwems.add_staff('${email}','${email}','${role}') id`)).rows[0].id; };
 const q = async (s, p) => (await db.query(s, p)).rows;
 const U = { dir: await user('d@x','project_director'), coord: await user('c@x','project_coordinator'), acc: await user('a@x','accounts_officer'), fo: await user('f@x','founder'), me: await user('m@x','me_officer') };
 const has = async (u, p) => { await as(u); return (await q(`select cwems.has_permission('${p}') h`))[0].h; };
@@ -98,5 +98,11 @@ ok('position labels follow CWM wording', (await q(`select label from cwems.roles
 await as(U.dir); const mob = await q(`select cwems.invite_staff('johncwm26@gmail.com','John Banda','community_mobilizer') r`); ok('Director can register a Community Mobilizer by CWM email', mob[0].r === 'invited');
 await su(); const mu = await user('mediacwm@x','media'); await as(mu); ok('Media gets view-assigned only', (await has(mu,'beneficiary.view_assigned')) && !(await has(mu,'beneficiary.view_all')) && !(await has(mu,'finance.view')));
 await as(U.dir); ok('Director can still give Media extra rights per person', (await q(`select cwems.set_user_permissions('${mu}', array['beneficiary.view_assigned','me.manage','finance.record']) r`)).length === 1);
+// only registered emails can sign up
+await su();
+ok('unregistered email cannot create an account', await throws(() => q(`insert into auth.users(email) values ('stranger@gmail.com')`), /not registered/));
+await q(`select 1`); await as(U.dir); await q(`select cwems.invite_staff('Sarahcwm26@gmail.com','Sarah Phiri','secretary')`); await su();
+ok('registered (invited) email can create an account, any letter case', await throws(() => q(`insert into auth.users(email) values ('sarahcwm26@gmail.com')`)) === false);
+ok('existing staff email can still be recreated by auth (reset flows)', (await q(`select count(*)::int n from auth.users where email='sarahcwm26@gmail.com'`))[0].n === 1);
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

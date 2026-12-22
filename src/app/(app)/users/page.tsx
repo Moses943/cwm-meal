@@ -24,7 +24,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="max-w-4xl space-y-6">
       <div><h1 className="text-xl font-bold">Staff and User Management</h1>
-        <p className="text-sm text-slate-500">New staff use <b>Request access</b> on the sign-in page. They appear below, and you give them a role.</p></div>
+        <p className="text-sm text-slate-500">Register each person first (Add a person, or Staff Email Directory). Only registered emails can create an account and sign in.</p></div>
       {sp.ok && <p className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-800">{sp.ok}</p>}
       {sp.err && <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sp.err}</p>}
 

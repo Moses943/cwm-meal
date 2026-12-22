@@ -32,7 +32,7 @@ export default function Login() {
         {err && <p className="text-sm text-red-600">{err}</p>}{info && <p className="text-sm text-green-700">{info}</p>}
         <button className="btn w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <button type="button" onClick={reset} className="w-full text-xs text-slate-500 underline">Forgot password?</button>
-        <p className="text-center text-xs text-slate-500">New staff member? <a href="/signup" className="underline">Request access</a>. The Project Director gives you a role.</p>
+        <p className="text-center text-xs text-slate-500">Only emails registered by the Director can sign in. First time? <a href="/signup" className="underline">Create your account</a> with the CWM email the Director registered for you.</p>
       </form>
     </main>
   );
