@@ -60,3 +60,12 @@ Run supabase/10-registration-form.sql (full registration form, programmes). Expo
 
 ## Step 11
 Run 11a-new-positions-step1.sql ALONE, then 11b-new-positions-step2.sql. Adds the Media and Community Mobilizer positions and the Staff Email Directory.
+
+## Step 13
+Run supabase/13-change-requests.sql: edits and deletes become requests the Director approves. New staff emails must be firstnamecwm26@gmail.com. Expose change_requests, request_change, decide_change, cancel_change in the Data API.
+
+## Step 14
+Run supabase/14-remove-staff.sql (remove a person who stopped working; cancel unused invitations). Expose remove_staff and cancel_invite.
+
+## Step 15
+Run supabase/15-online-status.sql (green dot: who is online). Expose presence and touch_presence.

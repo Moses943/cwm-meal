@@ -30,6 +30,14 @@ export async function getNotes(db: SupabaseClient, s: S): Promise<Note[]> {
     const { data: w } = await db.from('welfare_payments').select('id,recorded_by,created_at,amount_zmw').eq('status', 'recorded');
     for (const p of (w ?? []) as any[]) if (p.recorded_by !== s.id) notes.push({ kind: 'todo', text: `Approve welfare payment K${Number(p.amount_zmw).toLocaleString('en-ZM')}`, href: '/welfare', when: p.created_at });
   })());
+  if (can('changes.approve')) jobs.push((async () => {
+    const { data } = await db.from('change_requests').select('id,requested_by,requested_at,action,record_label').eq('status', 'pending');
+    for (const c of (data ?? []) as any[]) if (dir || c.requested_by !== s.id) notes.push({ kind: 'todo', text: `Approve ${c.action === 'delete' ? 'DELETE' : 'edit'}: ${c.record_label}`, href: '/changes', when: c.requested_at });
+  })());
+  jobs.push((async () => {
+    const { data } = await db.from('change_requests').select('id,status,action,record_label,decided_at').eq('requested_by', s.id).in('status', ['approved', 'rejected']).order('decided_at', { ascending: false }).limit(8);
+    for (const c of (data ?? []) as any[]) notes.push({ kind: 'info', text: `Your ${c.action} request for ${c.record_label} was ${c.status}`, href: '/changes', when: c.decided_at });
+  })());
   // Decisions on my own requests
   jobs.push((async () => {
     const { data } = await db.from('enrolments').select('id,status,created_at,beneficiary:beneficiaries(full_name)').eq('requested_by', s.id).in('status', ['approved', 'rejected']).order('created_at', { ascending: false }).limit(8);

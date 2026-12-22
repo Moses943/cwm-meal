@@ -3,13 +3,14 @@ import { requireSession } from '@/lib/auth';
 import { MODULES } from '@/lib/modules';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getNotes } from '@/lib/notify';
+import Heartbeat from '@/components/heartbeat';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireSession();
   const todo = (await getNotes(await supabaseServer(), s)).filter(n => n.kind === 'todo').length;
   const Bell = <Link href="/notifications" className="relative inline-flex items-center gap-1 text-sm">🔔{todo > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{todo}</span>}<span className="md:hidden"> </span></Link>;
   return (
-    <div className="min-h-screen md:flex">
+    <div className="min-h-screen md:flex"><Heartbeat />
       <input type="checkbox" id="nav" className="peer hidden" />
       <header className="flex items-center justify-between bg-brand p-3 text-white md:hidden print:hidden">
         <span className="text-sm font-semibold">CWEMS</span><span className="flex items-center gap-3">{Bell}<form action="/auth/signout" method="post"><button className="text-sm underline">Sign out</button></form><label htmlFor="nav" className="cursor-pointer text-sm">☰ Menu</label></span>

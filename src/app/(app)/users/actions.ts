@@ -38,3 +38,16 @@ export async function saveAccess(fd: FormData) {
   if (error) back(clean(error.message), false, to);
   revalidatePath(to); back('Access saved.', true, to);
 }
+
+export async function removeStaff(fd: FormData) {
+  const id = String(fd.get('id')), reason = String(fd.get('reason') ?? '').trim(), to = String(fd.get('_to') ?? '/users');
+  const { error } = await (await supabaseServer()).rpc('remove_staff', { p_user: id, p_reason: reason });
+  if (error) back(clean(error.message), false, to);
+  revalidatePath('/users'); revalidatePath('/staff-emails'); back('Removed. This person can no longer sign in. Their past records are kept.', true, to);
+}
+export async function cancelInvite(fd: FormData) {
+  const to = String(fd.get('_to') ?? '/users');
+  const { error } = await (await supabaseServer()).rpc('cancel_invite', { p_email: String(fd.get('email')) });
+  if (error) back(clean(error.message), false, to);
+  revalidatePath('/users'); revalidatePath('/staff-emails'); back('Invitation removed. That email can no longer create an account.', true, to);
+}

@@ -9,7 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -36,12 +36,12 @@ ok('override rows cleaned when equal to default', (await q(`select count(*)::int
 ok('director cannot change own access', await throws(() => q(`select cwems.set_user_permissions('${U.dir}', array['users.manage'])`), /own access/));
 await as(U.coord); ok('coordinator cannot set access', await throws(() => q(`select cwems.set_user_permissions('${U.me}', array['finance.view'])`), /Not permitted/));
 // invites
-await as(U.dir); ok('invite for new email is stored', (await q(`select cwems.invite_staff('new@x','New Person','secretary') s`))[0].s === 'invited');
-await su(); await q(`insert into auth.users(email) values ('new@x')`); const nid = (await q(`select id from auth.users where email='new@x'`))[0].id;
+await as(U.dir); ok('invite for new email is stored', (await q(`select cwems.invite_staff('newcwm26@gmail.com','New Person','secretary') s`))[0].s === 'invited');
+await su(); await q(`insert into auth.users(email) values ('newcwm26@gmail.com')`); const nid = (await q(`select id from auth.users where email='newcwm26@gmail.com'`))[0].id;
 await as(nid); ok('invited person claims profile on first sign-in', (await q(`select cwems.claim_invite() c`))[0].c === true);
 await su(); ok('claimed profile has invited role', (await q(`select role from cwems.profiles where id='${nid}'`))[0].role === 'secretary');
 await as(U.dir); ok('invite for existing account grants role directly', (await q(`select cwems.invite_staff('m@x','M','me_officer') s`))[0].s === 'active');
-await as(U.coord); ok('coordinator cannot invite', await throws(() => q(`select cwems.invite_staff('z@x','Z','secretary')`), /Not permitted/));
+await as(U.coord); ok('coordinator cannot invite', await throws(() => q(`select cwems.invite_staff('zcwm26@gmail.com','Z','secretary')`), /Not permitted/));
 // finance
 await su(); const cohort = (await q(`insert into cwems.programme_cohorts(name,start_date) values ('C1','2026-01-01') returning id`))[0].id;
 await as(U.acc);
@@ -104,5 +104,50 @@ ok('unregistered email cannot create an account', await throws(() => q(`insert i
 await q(`select 1`); await as(U.dir); await q(`select cwems.invite_staff('Sarahcwm26@gmail.com','Sarah Phiri','secretary')`); await su();
 ok('registered (invited) email can create an account, any letter case', await throws(() => q(`insert into auth.users(email) values ('sarahcwm26@gmail.com')`)) === false);
 ok('existing staff email can still be recreated by auth (reset flows)', (await q(`select count(*)::int n from auth.users where email='sarahcwm26@gmail.com'`))[0].n === 1);
+// change requests: record stays until the Director approves
+await su(); await q(`insert into cwems.mobilisation_contacts(full_name, phone) values ('Contact One','0971')`);
+const mc = (await q(`select id from cwems.mobilisation_contacts limit 1`))[0].id;
+await as(U.coord); const cr = (await q(`select cwems.request_change('mobilisation_contacts','${mc}','edit','{"phone":"0966"}'::jsonb,'Wrong number','Contact One') id`))[0].id;
+await su(); ok('edit request leaves the record unchanged', (await q(`select phone from cwems.mobilisation_contacts where id='${mc}'`))[0].phone === '0971');
+await as(U.coord); ok('only one open request per record', await throws(() => q(`select cwems.request_change('mobilisation_contacts','${mc}','delete','{}'::jsonb,'x','Contact One')`), /already waiting/));
+ok('requester cannot approve their own request', await throws(() => q(`select cwems.decide_change('${cr}', true, null)`), /Not permitted/));
+await as(U.fo); ok('founder cannot approve changes', await throws(() => q(`select cwems.decide_change('${cr}', true, null)`), /Not permitted/));
+await as(U.dir); await q(`select cwems.decide_change('${cr}', true, null)`);
+await su(); ok('approved edit is applied', (await q(`select phone from cwems.mobilisation_contacts where id='${mc}'`))[0].phone === '0966');
+await as(U.coord); const cd = (await q(`select cwems.request_change('mobilisation_contacts','${mc}','delete','{}'::jsonb,'Duplicate','Contact One') id`))[0].id;
+await su(); ok('delete request leaves the record in place', (await q(`select count(*)::int n from cwems.mobilisation_contacts where id='${mc}'`))[0].n === 1);
+await as(U.dir); ok('reject needs a reason', await throws(() => q(`select cwems.decide_change('${cd}', false, '')`), /reason/));
+await q(`select cwems.decide_change('${cd}', false, 'Still needed')`);
+await su(); ok('rejected delete keeps the record', (await q(`select count(*)::int n from cwems.mobilisation_contacts where id='${mc}'`))[0].n === 1);
+await as(U.coord); const cd2 = (await q(`select cwems.request_change('mobilisation_contacts','${mc}','delete','{}'::jsonb,'Duplicate','Contact One') id`))[0].id;
+await as(U.dir); await q(`select cwems.decide_change('${cd2}', true, null)`);
+await su(); ok('approved delete removes the record', (await q(`select count(*)::int n from cwems.mobilisation_contacts where id='${mc}'`))[0].n === 0);
+await as(U.coord); ok('field not on the list is refused', await throws(() => q(`select cwems.request_change('beneficiaries','${wid}','edit','{"status":"graduated"}'::jsonb,'x','W')`), /cannot be changed/));
+const cb = (await q(`select cwems.request_change('beneficiaries','${wid}','edit','{"community":"New Place","number_of_children":3}'::jsonb,'Moved house','Dir Widow') id`))[0].id;
+await as(U.dir); await q(`select cwems.decide_change('${cb}', true, null)`);
+await su(); ok('approved widow edit applied with right types', (await q(`select community, number_of_children from cwems.beneficiaries where id='${wid}'`))[0].community === 'New Place');
+await as(U.coord); const cx = (await q(`select cwems.request_change('beneficiaries','${wid}','delete','{}'::jsonb,'Registered twice','Dir Widow') id`))[0].id;
+await as(U.dir); await q(`select cwems.decide_change('${cx}', true, null)`);
+await su(); ok('approved widow delete archives, never erases', (await q(`select is_archived from cwems.beneficiaries where id='${wid}'`))[0].is_archived === true);
+await as(U.me); ok('M&E cannot request budget changes', await throws(() => q(`select cwems.request_change('budgets','${wid}','delete','{}'::jsonb,'x','b')`), /Not permitted/));
+await as(U.dir); ok('invite with a non-CWM email is refused', await throws(() => q(`select cwems.invite_staff('someone@gmail.com','Some One','secretary')`), /CWM email format/));
+// remove staff / cancel invite
+await su(); const gone = await user('goofcwm26@gmail.com','secretary');
+await as(U.coord); ok('coordinator cannot remove staff', await throws(() => q(`select cwems.remove_staff('${gone}','Left')`), /Not permitted/));
+await as(U.dir); ok('remove needs a reason', await throws(() => q(`select cwems.remove_staff('${gone}','')`), /reason/));
+ok('Director cannot remove themselves', await throws(() => q(`select cwems.remove_staff('${U.dir}','x')`), /yourself/));
+await q(`select cwems.remove_staff('${gone}','Stopped working')`);
+await su(); ok('removed person is switched off and the reason is kept', (await q(`select is_active, removed_reason from cwems.profiles where id='${gone}'`))[0].is_active === false);
+ok('removed person has no rights', !(await has(gone,'beneficiary.view_all')) && !(await has(gone,'beneficiary.register')));
+await as(U.dir); await q(`select cwems.invite_staff('tempcwm26@gmail.com','Temp Person','media')`); await q(`select cwems.cancel_invite('tempcwm26@gmail.com')`);
+await su(); ok('cancelled invite is gone, so that email cannot sign up', await throws(() => q(`insert into auth.users(email) values ('tempcwm26@gmail.com')`), /not registered/));
+await as(U.dir); await q(`select cwems.invite_staff('goofcwm26@gmail.com','Goof Returned','secretary')`);
+await su(); ok('a removed person can be given access again', (await q(`select is_active from cwems.profiles where id='${gone}'`))[0].is_active === true);
+// online status
+await as(U.coord); await q(`select cwems.touch_presence()`); await as(U.acc); await q(`select cwems.touch_presence()`);
+await as(U.dir); ok('Director sees everyone online status', (await q(`select count(*)::int n from cwems.presence`))[0].n >= 2);
+await as(U.coord); ok('others see only their own status', (await q(`select count(*)::int n from cwems.presence`))[0].n === 1);
+await su(); const off = await user('offcwm26@gmail.com','secretary'); await as(U.dir); await q(`select cwems.remove_staff('${off}','Left')`); await as(off); await q(`select cwems.touch_presence()`); await su();
+ok('a removed person is never shown online', (await q(`select count(*)::int n from cwems.presence where user_id='${off}'`))[0].n === 0);
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
