@@ -9,7 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -91,5 +91,12 @@ ok('duplicate NRC refused through register_full', await throws(() => q(`select c
 ok('duplicate leaves no half-saved widow', (await q(`select count(*)::int n from cwems.beneficiaries where full_name='Dup'`))[0].n === 0);
 ok('unknown programme refused', await throws(() => q(`select cwems.register_full('{"full_name":"Bad Prog","nrc":"555555/55/5","approx_age":45,"province":"CB","district":"C","community":"Y"}'::jsonb,'{}'::jsonb,array['Pottery'])`)));
 await as(U.me); ok('M&E cannot register', await throws(() => q(`select cwems.register_full('{"full_name":"No","nrc":"666666/66/6","approx_age":45,"province":"CB","district":"C","community":"Y"}'::jsonb,'{}'::jsonb,array[]::text[])`), /Not permitted/));
+// official positions
+ok('exactly nine official positions', (await q(`select count(*)::int n from cwems.roles where official`))[0].n === 9);
+ok('Accounts Officer and Secretary are official, Administrator is not', (await q(`select count(*)::int n from cwems.roles where official and role in ('accounts_officer','secretary')`))[0].n === 2 && (await q(`select official from cwems.roles where role='system_admin'`))[0].official === false);
+ok('position labels follow CWM wording', (await q(`select label from cwems.roles where role='project_director'`))[0].label === 'Director' && (await q(`select label from cwems.roles where role='community_mobilizer'`))[0].label === 'Community Mobilizer');
+await as(U.dir); const mob = await q(`select cwems.invite_staff('johncwm26@gmail.com','John Banda','community_mobilizer') r`); ok('Director can register a Community Mobilizer by CWM email', mob[0].r === 'invited');
+await su(); const mu = await user('mediacwm@x','media'); await as(mu); ok('Media gets view-assigned only', (await has(mu,'beneficiary.view_assigned')) && !(await has(mu,'beneficiary.view_all')) && !(await has(mu,'finance.view')));
+await as(U.dir); ok('Director can still give Media extra rights per person', (await q(`select cwems.set_user_permissions('${mu}', array['beneficiary.view_assigned','me.manage','finance.record']) r`)).length === 1);
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

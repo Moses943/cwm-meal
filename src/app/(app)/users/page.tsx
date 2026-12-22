@@ -11,7 +11,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
     return <p className="rounded-lg border bg-white p-4 text-sm">Your role ({s.role.replace(/_/g, ' ')}) cannot manage staff. Only the Project Director and the Administrator can.</p>;
   const supabase = await supabaseServer();
   const [{ data: rolesRaw }, { data: staff }, { data: pending }, { data: invites }] = await Promise.all([
-    supabase.from('roles').select('role,label').order('label'),
+    supabase.from('roles').select('*').order('label'),
     supabase.from('profiles').select('id,full_name,email,role,is_active').order('full_name'),
     supabase.rpc('pending_signups'),
     supabase.from('staff_invites').select('email,full_name,role').is('claimed_at', null),
@@ -19,6 +19,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const roles = rolesRaw?.length ? rolesRaw : ROLE_FALLBACK;
   const isAdmin = s.permissions.includes('admin.manage');
   const options = (roles ?? []).filter(r => isAdmin || r.role !== 'system_admin');
+  const newOptions = options.filter((r: any) => r.official !== false || !('official' in r));
   const label = (r: string) => roles?.find(x => x.role === r)?.label ?? r;
   return (
     <div className="max-w-4xl space-y-6">
@@ -43,7 +44,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
         <form action={inviteStaff} className="flex flex-wrap items-end gap-2 rounded-xl border bg-white p-3">
           <div className="min-w-40 flex-1"><label className="label">Full name</label><input name="name" className="input" required /></div>
           <div className="min-w-40 flex-1"><label className="label">Email</label><input name="email" type="email" className="input" required /></div>
-          <div><label className="label">Role</label><select name="role" className="input" required defaultValue=""><option value="" disabled>Choose…</option>{options.map(r => <option key={r.role} value={r.role}>{r.label}</option>)}</select></div>
+          <div><label className="label">Role</label><select name="role" className="input" required defaultValue=""><option value="" disabled>Choose…</option>{newOptions.map(r => <option key={r.role} value={r.role}>{r.label}</option>)}</select></div>
           <button className="btn">Give access</button></form></section>
 
       {!!invites?.length && <section className="space-y-2"><h2 className="font-semibold">Added, not yet signed up ({invites.length})</h2>{invites.map(i => <div key={i.email} className="rounded-xl border bg-white p-3 text-sm">{i.full_name} · {i.email} · {label(i.role)}</div>)}</section>}

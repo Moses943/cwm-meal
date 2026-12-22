@@ -16,11 +16,12 @@ export async function grantRole(fd: FormData) {
 
 export async function inviteStaff(fd: FormData) {
   const email = String(fd.get('email') ?? '').trim(), name = String(fd.get('name') ?? '').trim(), role = String(fd.get('role') ?? '');
-  if (!email || !name || !role) back('Name, email and role are required.');
+  const to = String(fd.get('_to') ?? '/users').startsWith('/') ? String(fd.get('_to') ?? '/users') : '/users';
+  if (!email || !name || !role) back('Name, email and role are required.', false, to);
   const { data, error } = await (await supabaseServer()).rpc('invite_staff', { p_email: email, p_full_name: name, p_role: role });
-  if (error) back(clean(error.message));
-  revalidatePath('/users');
-  back(data === 'active' ? `${name} already had an account and now has access.` : `${name} is added. When they sign up with ${email}, they will get access automatically.`, true);
+  if (error) back(clean(error.message), false, to);
+  revalidatePath('/users'); revalidatePath(to);
+  back(data === 'active' ? `${name} already had an account and now has access.` : `${name} is added. When they sign up with ${email}, they will get access automatically.`, true, to);
 }
 
 export async function updateStaff(fd: FormData) {

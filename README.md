@@ -57,3 +57,6 @@ Run supabase/9-director-approvals.sql after steps 7 and 8. The Project Director 
 
 ## Step 10
 Run supabase/10-registration-form.sql (full registration form, programmes). Expose beneficiary_profiles, beneficiary_programmes and register_full in the Data API, then reload the schema.
+
+## Step 11
+Run 11a-new-positions-step1.sql ALONE, then 11b-new-positions-step2.sql. Adds the Media and Community Mobilizer positions and the Staff Email Directory.

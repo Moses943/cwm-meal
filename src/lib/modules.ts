@@ -28,6 +28,7 @@ export const MODULES: Mod[] = [
   { slug: 'post-graduation', label: 'Post-Graduation Monitoring', status: 'live', phase: 6, needs: ['me.manage', ...VIEW] },
   { slug: 'reports', label: 'Reports and Analytics', status: 'live', phase: 5, needs: ['report.approve', ...VIEW] },
   { slug: 'users', label: 'Staff and User Management', status: 'live', phase: 1, needs: ['users.manage'] },
+  { slug: 'staff-emails', label: 'Staff Email Directory', status: 'live', phase: 1, needs: ['users.manage'] },
   { slug: 'settings', label: 'System Settings', status: 'live', phase: 1, needs: ['settings.manage', ...VIEW] },
   { slug: 'audit', label: 'Audit Logs', status: 'live', phase: 1, needs: ['audit.view'] },
   { slug: 'backup', label: 'Backup and Data Export', status: 'live', phase: 7, needs: ['settings.manage'] },
@@ -35,4 +36,4 @@ export const MODULES: Mod[] = [
 export const ROLE_FALLBACK = [
   { role: 'project_director', label: 'Project Director' }, { role: 'project_coordinator', label: 'Project Coordinator' },
   { role: 'secretary', label: 'Secretary' }, { role: 'accounts_officer', label: 'Accounts Officer' }, { role: 'me_officer', label: 'M&E Officer' },
-  { role: 'founder', label: 'Founder' }, { role: 'co_founder', label: 'Co-Founder' }, { role: 'system_admin', label: 'Administrator' }];
+  { role: 'founder', label: 'Founder' }, { role: 'co_founder', label: 'Co-Founder' }, { role: 'system_admin', label: 'Administrator' }, { role: 'media', label: 'Media' }, { role: 'community_mobilizer', label: 'Community Mobilizer' }];
