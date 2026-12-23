@@ -75,3 +75,6 @@ Run supabase/16-direct-enrolment-any-email.sql: widows are enrolled at registrat
 
 ## Messages (step 17)
 Run `supabase/17-messages.sql`, expose tables `messages`, `chat_reads` and functions `send_message`, `mark_chat_read`, `unread_counts`, `chat_people`, `is_active_staff` in Settings > Data API, then run `notify pgrst, 'reload schema';` alone. Check Storage has a private bucket `chat`.
+
+## Clear Data (step 18)
+Run `supabase/18-clear-data.sql`, expose functions `clear_counts`, `clear_data`, `clear_groups`, reload schema. Director only. Staff, rights, settings and the audit log are never cleared.

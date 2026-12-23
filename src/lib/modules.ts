@@ -1,5 +1,5 @@
 // status 'live' = implemented and connected to the database. 'needs' = the person needs ANY of these rights to see the menu item.
-export type Mod = { slug: string; label: string; status: 'live' | 'planned'; phase: number; needs?: string[] };
+export type Mod = { slug: string; label: string; status: 'live' | 'planned'; phase: number; needs?: string[]; director?: boolean };
 const VIEW = ['beneficiary.view_all'];
 export const MODULES: Mod[] = [
   { slug: 'dashboard', label: 'Dashboard', status: 'live', phase: 1 },
@@ -31,6 +31,8 @@ export const MODULES: Mod[] = [
   { slug: 'changes', label: 'Change Requests', status: 'live', phase: 1, needs: ['changes.approve', 'beneficiary.update', 'beneficiary.register', 'me.manage', 'business.manage', 'budget.manage'] },
   { slug: 'staff-emails', label: 'Staff Email Directory', status: 'live', phase: 1, needs: ['users.manage'] },
   { slug: 'settings', label: 'System Settings', status: 'live', phase: 1, needs: ['settings.manage', ...VIEW] },
+  { slug: 'system-check', label: 'System Check', status: 'live', phase: 7, director: true },
+  { slug: 'clear-data', label: 'Clear Data', status: 'live', phase: 7, director: true },
   { slug: 'audit', label: 'Audit Logs', status: 'live', phase: 1, needs: ['audit.view'] },
   { slug: 'backup', label: 'Backup and Data Export', status: 'live', phase: 7, needs: ['settings.manage'] },
 ];

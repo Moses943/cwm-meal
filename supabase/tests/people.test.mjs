@@ -9,7 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -177,5 +177,25 @@ ok('reading clears the unread count', (await q(`select coalesce(sum(n),0)::int n
 await as(U.dir); await q(`select cwems.remove_staff('${chB}','Left')`); await as(chA);
 ok('cannot message a removed person', await throws(() => q(`select cwems.send_message('${chB}','hi','[]'::jsonb)`), /not an active/));
 await as(chB); ok('a removed person can no longer read or send', (await q(`select count(*)::int n from cwems.messages`))[0].n === 0 && await throws(() => q(`select cwems.send_message(null,'hi','[]'::jsonb)`), /Not permitted/));
+
+// clear data
+await as(U.coord); ok('only the Director can clear data', await throws(() => q(`select cwems.clear_data('welfare','DELETE')`), /Only the Project Director/));
+await as(U.dir); ok('clearing needs the typed word', await throws(() => q(`select cwems.clear_data('welfare','no')`), /Type DELETE/));
+ok('unknown group refused', await throws(() => q(`select cwems.clear_data('profiles','DELETE')`), /Unknown/));
+await su(); const wf0 = (await q(`select count(*)::int n from cwems.finance_transactions`))[0].n;
+await as(U.dir); await q(`select cwems.clear_data('finance','DELETE')`);
+await su(); ok('one group cleared on its own', (await q(`select count(*)::int n from cwems.finance_transactions`))[0].n === 0 && wf0 > 0);
+ok('other data untouched by a single clearing', (await q(`select count(*)::int n from cwems.beneficiaries`))[0].n > 0);
+ok('protection triggers are back on after clearing', (await q(`select count(*)::int n from pg_trigger where tgrelid='cwems.finance_transactions'::regclass and tgenabled='D'`))[0].n === 0);
+await as(U.dir); ok('cannot clear cohorts while widows use them', await throws(() => q(`select cwems.clear_data('cohorts','DELETE')`), /still depend/));
+await su(); ok('failed clearing leaves cohorts in place', (await q(`select count(*)::int n from cwems.programme_cohorts`))[0].n > 0);
+await as(U.dir); ok('counts are shown to the Director', (await q(`select (cwems.clear_counts()->>'widows')::int n`))[0].n > 0);
+await q(`select cwems.clear_data('all','DELETE ALL DATA')`);
+await su();
+ok('clear everything empties records', (await q(`select (select count(*) from cwems.beneficiaries)+(select count(*) from cwems.programme_cohorts)+(select count(*) from cwems.messages)+(select count(*) from cwems.enrolments) n`))[0].n == 0);
+ok('staff and access are kept', (await q(`select count(*)::int n from cwems.profiles where is_active`))[0].n >= 5);
+ok('clearing is written in the audit log', (await q(`select count(*)::int n from cwems.audit_logs where action='CLEAR'`))[0].n === 2);
+await as(U.dir); await q(`select cwems.register_full('{"full_name":"After Clear","nrc":"888888/88/8","approx_age":50,"province":"CB","district":"C","community":"Z"}'::jsonb,'{}'::jsonb,array[]::text[]) r`);
+ok('new widows can be registered after clearing', true);
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

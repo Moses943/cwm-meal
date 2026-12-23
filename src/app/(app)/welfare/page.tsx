@@ -2,6 +2,7 @@ import { requireSession } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { zmw } from '@/lib/format';
 import Flash from '@/app/flash';
+import AutoRefresh from '@/components/auto-refresh';
 import { recordPayment, approvePayment, reversePayment } from './actions';
 export default async function Welfare({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const s = await requireSession(); const sp = await searchParams; const db = await supabaseServer();
@@ -12,12 +13,12 @@ export default async function Welfare({ searchParams }: { searchParams: Promise<
   const can = (p: string) => s.permissions.includes(p);
   const total = (pays ?? []).filter(p => p.status !== 'reversed').reduce((a, p) => a + Number(p.amount_zmw), 0);
   const thisMonth = new Date().toISOString().slice(0, 7);
-  return (<div className="space-y-4"><h1 className="text-xl font-bold">Welfare Support</h1><Flash ok={sp.ok} err={sp.err} />
+  return (<div className="space-y-4"><AutoRefresh seconds={20} /><h1 className="text-xl font-bold">Welfare Support</h1><Flash ok={sp.ok} err={sp.err} />
     <p className="text-sm">Total recorded (not reversed): <b>{zmw(total)}</b></p>
     {can('finance.record') && !(roster ?? []).length && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{rerr ? `The list of widows could not be loaded (${rerr.message}). The Director must expose the function payment_roster in Supabase › Data API and reload the schema.` : 'No widow is enrolled in a cohort yet, so there is nobody to pay. Register widows, choose a cohort on the registration form (or use Programme Enrolment), then they will appear in these lists.'}</p>}
     {can('finance.record') && <form action={recordPayment} className="flex flex-wrap items-end gap-2 rounded-xl border bg-white p-3">
-      <label className="text-xs">Widow<select name="beneficiary" className="input">{(roster ?? []).map((e: any) => <option key={e.beneficiary_id + e.cohort_id} value={e.beneficiary_id}>{e.beneficiary_no} · {e.full_name}</option>)}</select></label>
-      <label className="text-xs">Cohort<select name="cohort" className="input">{[...new Map<string, string>(((roster ?? []) as any[]).map((e: any) => [e.cohort_id, e.cohort_name] as [string, string])).entries()].map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+      <label className="text-xs">Widow<select name="beneficiary" className="input min-w-[12rem]" required defaultValue=""><option value="" disabled>{(roster ?? []).length ? 'Choose a widow…' : 'No one available yet'}</option>{(roster ?? []).map((e: any) => <option key={e.beneficiary_id + e.cohort_id} value={e.beneficiary_id}>{e.beneficiary_no} · {e.full_name}</option>)}</select></label>
+      <label className="text-xs">Cohort<select name="cohort" className="input min-w-[9rem]" required defaultValue=""><option value="" disabled>{(roster ?? []).length ? 'Choose…' : '–'}</option>{[...new Map<string, string>(((roster ?? []) as any[]).map((e: any) => [e.cohort_id, e.cohort_name] as [string, string])).entries()].map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
       <label className="text-xs">Month<input type="month" name="month" defaultValue={thisMonth} className="input" required /></label>
       <label className="text-xs">Amount (ZMW)<input type="number" name="amount" defaultValue={500} min={1} step="0.01" className="input w-28" required /></label>
       <button className="btn">Record payment</button></form>}

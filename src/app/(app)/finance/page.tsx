@@ -4,6 +4,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/lib/data';
 import { fmtDate, zmw } from '@/lib/format';
 import Flash from '@/app/flash';
+import AutoRefresh from '@/components/auto-refresh';
 import { Page, Card, Field, Table, Td, Empty } from '@/components/ui';
 import { addTxn, approveTxn, reverseTxn } from '../actions';
 const P = '/finance';
@@ -28,7 +29,7 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
   const kind = sp.k === 'income' ? 'income' : 'expense';
   const cats = kind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const names = new Map((cohorts ?? []).map(c => [c.id, c.name]));
-  return (<Page title="Accounts and Financial Records"><Flash ok={sp.ok} err={sp.err} />
+  return (<Page title="Accounts and Financial Records"><AutoRefresh seconds={20} /><Flash ok={sp.ok} err={sp.err} />
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <Card><div className="text-xs uppercase text-slate-500">Money in</div><div className="text-xl font-bold text-green-700">{zmw(income)}</div></Card>
       <Card><div className="text-xs uppercase text-slate-500">Money out (ledger)</div><div className="text-xl font-bold">{zmw(expense)}</div></Card>
