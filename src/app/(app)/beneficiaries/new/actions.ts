@@ -2,7 +2,7 @@
 import { supabaseServer } from '@/lib/supabase/server';
 import { formatNrc, nrcDigits } from '@/lib/nrc';
 
-export type RegState = { error?: string; duplicate?: boolean; ok?: { beneficiary_no: string } };
+export type RegState = { error?: string; duplicate?: boolean; ok?: { beneficiary_no: string; enrolled?: boolean } };
 
 const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? null : Number(v));
 
@@ -33,7 +33,14 @@ export async function registerBeneficiary(_: RegState, fd: FormData): Promise<Re
     if (error.code === '42501') return { error: 'You are not permitted to register beneficiaries.' };
     return { error: 'Could not save: ' + error.message };
   }
-  return { ok: { beneficiary_no: (data as { beneficiary_no: string }).beneficiary_no } };
+  const reg = data as { id?: string; beneficiary_no: string };
+  const cohort = g('cohort');
+  if (cohort && reg.id) {
+    const { error: e2 } = await supabase.rpc('request_enrolment', { p_beneficiary: reg.id, p_cohort: cohort });   // enrols at once, no approval
+    if (e2) return { ok: { beneficiary_no: reg.beneficiary_no }, error: `Registered as ${reg.beneficiary_no}, but not enrolled: ${e2.message.replace(/^[A-Z_]+:\s*/, '')}. You can enrol her on the Enrolment page.` };
+    return { ok: { beneficiary_no: reg.beneficiary_no, enrolled: true } };
+  }
+  return { ok: { beneficiary_no: reg.beneficiary_no } };
 }
 
 // Early warning while typing. Returns only true/false, never who owns the NRC.

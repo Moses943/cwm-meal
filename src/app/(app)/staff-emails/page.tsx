@@ -1,7 +1,7 @@
 import { requireSession } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import Flash from '@/app/flash';
-import { ORG_EMAIL, OFFICIAL_FALLBACK, followsPolicy, signature } from '@/lib/org';
+import { ORG_EMAIL, OFFICIAL_FALLBACK, signature } from '@/lib/org';
 import StaffEmailForm from './form';
 import AutoRefresh from '@/components/auto-refresh';
 import Presence, { isOnline } from '@/components/presence';
@@ -23,10 +23,10 @@ export default async function StaffEmails({ searchParams }: { searchParams: Prom
   const regOf = (email: string) => (allInvites ?? []).find(i => i.email.toLowerCase() === email.toLowerCase());
   const online = rows.filter(r => isOnline(seenOf(r.id))).length;
   return (<div className="max-w-4xl space-y-4"><AutoRefresh /><Flash ok={sp.ok} err={sp.err} /><h1 className="text-xl font-bold">Staff Email Directory</h1>
-    <div className="rounded-xl border bg-white p-3 text-sm"><b>Official organisation email:</b> {ORG_EMAIL}<br /><span className="text-xs text-slate-500">Policy: every person uses their own first name, like <b>marycwm26@gmail.com</b>. Never use job titles such as directorcwm@gmail.com.</span></div>
+    <div className="rounded-xl border bg-white p-3 text-sm"><b>Official organisation email:</b> {ORG_EMAIL}<br /><span className="text-xs text-slate-500">Any email can be registered by the Director. Preferred style: the person’s own first name, like <b>marycwm26@gmail.com</b>, not a job title.</span></div>
     <section className="space-y-2"><h2 className="font-semibold">Register a staff member</h2><StaffEmailForm roles={official} /></section>
     <section className="space-y-2"><h2 className="font-semibold">Directory ({rows.length}) · <span className="text-green-700">{online} online now</span></h2>
-      {rows.map(r => <details key={r.email} className="rounded-xl border bg-white p-3 text-sm"><summary className="cursor-pointer"><Presence seen={seenOf(r.id)} /> <b>{r.name}</b> · {label(r.role)} · {r.email} <span className="ml-1 text-xs text-slate-500">{r.state}</span>{r.email && !followsPolicy(r.email) && <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800">not CWM-style</span>}</summary>
+      {rows.map(r => <details key={r.email} className="rounded-xl border bg-white p-3 text-sm"><summary className="cursor-pointer"><Presence seen={seenOf(r.id)} /> <b>{r.name}</b> · {label(r.role)} · {r.email} <span className="ml-1 text-xs text-slate-500">{r.state}</span></summary>
         <p className="mt-2 text-xs text-slate-600">{regOf(r.email) ? `Registered and approved by ${nameOf(regOf(r.email)!.invited_by)} on ${fmtDate(regOf(r.email)!.created_at)}.` : 'Existing account.'}</p>
         <p className="mt-1 text-xs text-slate-500">Email signature to paste into Gmail (Settings &gt; Signature):</p>
         <pre className="mt-1 whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs">{signature(r.name, label(r.role), r.email)}</pre></details>)}</section>

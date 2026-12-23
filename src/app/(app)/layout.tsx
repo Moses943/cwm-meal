@@ -8,16 +8,18 @@ import Heartbeat from '@/components/heartbeat';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireSession();
   const todo = (await getNotes(await supabaseServer(), s)).filter(n => n.kind === 'todo').length;
+  let chatN = 0; try { const { data } = await (await supabaseServer()).rpc('unread_counts'); chatN = ((data ?? []) as any[]).reduce((a, x) => a + Number(x.n), 0); } catch {}
   const Bell = <Link href="/notifications" className="relative inline-flex items-center gap-1 text-sm">🔔{todo > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{todo}</span>}<span className="md:hidden"> </span></Link>;
   return (
     <div className="min-h-screen md:flex"><Heartbeat />
       <input type="checkbox" id="nav" className="peer hidden" />
       <header className="flex items-center justify-between bg-brand p-3 text-white md:hidden print:hidden">
-        <span className="text-sm font-semibold">CWEMS</span><span className="flex items-center gap-3">{Bell}<form action="/auth/signout" method="post"><button className="text-sm underline">Sign out</button></form><label htmlFor="nav" className="cursor-pointer text-sm">☰ Menu</label></span>
+        <span className="text-sm font-semibold">CWEMS</span><span className="flex items-center gap-3"><Link href="/chat" className="relative text-sm">💬{chatN > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{chatN}</span>}</Link>{Bell}<form action="/auth/signout" method="post"><button className="text-sm underline">Sign out</button></form><label htmlFor="nav" className="cursor-pointer text-sm">☰ Menu</label></span>
       </header>
       <aside className="hidden w-64 shrink-0 bg-white/95 p-4 peer-checked:block md:block md:min-h-screen md:border-r print:!hidden">
         <div className="mb-4 flex items-center gap-2"><img src="/logo.jpg" alt="" className="h-12 w-12 object-contain" /><div><div className="text-[10px] font-semibold tracking-widest text-brand">CORNERSTONE</div><div className="text-sm font-bold">WIDOWS MINISTRY</div></div></div>
         <Link href="/notifications" className="mb-2 flex items-center justify-between rounded-md bg-brand-light px-2 py-1.5 text-sm font-medium"><span>🔔 Notifications</span>{todo > 0 ? <span className="rounded-full bg-red-600 px-2 text-xs font-bold text-white">{todo}</span> : <span className="text-xs text-slate-400">none</span>}</Link>
+        <Link href="/chat" className="mb-2 flex items-center justify-between rounded-md bg-brand-light px-2 py-1.5 text-sm font-medium"><span>💬 Messages</span>{chatN > 0 ? <span className="rounded-full bg-red-600 px-2 text-xs font-bold text-white">{chatN}</span> : <span className="text-xs text-slate-400">chat</span>}</Link>
         <nav className="space-y-0.5 text-sm">
           {MODULES.filter(m => !m.needs || m.needs.some(n => s.permissions.includes(n))).map(m => (
             <Link key={m.slug} href={`/${m.slug}`} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-brand-light">

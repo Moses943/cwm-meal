@@ -14,7 +14,7 @@ const PROGRAMMES = ['Entrepreneurship', 'Farming', 'Livestock Farming', 'Tailori
 const F = ({ l, n, t = 'text', req, hint }: { l: string; n: string; t?: string; req?: boolean; hint?: string }) => (
   <div><label className="label" htmlFor={n}>{l}{req && ' *'}</label><input id={n} name={n} type={t} required={req} className="input" min={t === 'number' ? 0 : undefined} />{hint && <p className="mt-0.5 text-[11px] text-slate-400">{hint}</p>}</div>);
 
-export default function RegisterForm({ today }: { today: string }) {
+export default function RegisterForm({ today, cohorts }: { today: string; cohorts: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState<RegState, FormData>(registerBeneficiary, {});
   const [dup, setDup] = useState(false);
   const [nrc, setNrc] = useState('');
@@ -23,6 +23,8 @@ export default function RegisterForm({ today }: { today: string }) {
     <div className="rounded-xl border border-green-300 bg-green-50 p-5">
       <p className="font-semibold text-green-800">Registered successfully</p>
       <p className="mt-1 text-2xl font-bold">{state.ok.beneficiary_no}</p>
+      {state.ok.enrolled && <p className="mt-1 text-sm text-green-800">Enrolled in the programme. No approval was needed.</p>}
+      {state.error && <p className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">{state.error}</p>}
       <a href="/beneficiaries/new" className="btn mt-3 inline-block">Register another</a>
     </div>);
   return (
@@ -74,6 +76,7 @@ export default function RegisterForm({ today }: { today: string }) {
         <F l="Previous livestock experience" n="livestock_experience" /><YN l="Access to animal shelter?" n="animal_shelter" />
         <T l="Livestock training requirements" n="livestock_training_needs" />
       </Sec>
+      {!!cohorts.length && <Sec t="Enrol in the programme now (no approval needed)"><div className="md:col-span-2"><label className="label" htmlFor="cohort">Cohort</label><select id="cohort" name="cohort" className="input" defaultValue={cohorts[0].id}>{cohorts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Not yet: enrol later</option></select></div></Sec>}
       <Sec t="Training programmes (tick one or more)">
         <div className="md:col-span-2 grid gap-2 sm:grid-cols-2">{PROGRAMMES.map(p => <label key={p} className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" name="programmes" value={p} className="h-5 w-5" />{p}</label>)}</div>
       </Sec>

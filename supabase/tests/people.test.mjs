@@ -9,7 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -77,10 +77,9 @@ await as(U.me); ok('M&E cannot read payment roster', await throws(() => q(`selec
 await as(U.dir); const wd = (await q(`select cwems.register_beneficiary('{"full_name":"Dir Widow","nrc":"333333/33/3","approx_age":40,"province":"CB","district":"Chingola","community":"X"}'::jsonb) r`))[0].r;
 const wid = wd.id ?? wd.beneficiary_id;
 await as(U.dir); const en = (await q(`select cwems.request_enrolment('${wid}','${cohort}') id`))[0].id;
-await q(`select cwems.decide_enrolment('${en}',true)`);
-ok('Director can approve own enrolment request', (await q(`select status from cwems.enrolments where id='${en}'`))[0].status === 'approved');
+ok('registered widow is enrolled at once, no approval', (await q(`select status from cwems.enrolments where id='${en}'`))[0].status === 'approved');
 await su(); const adm = await user('ad@x','system_admin'); await as(adm); ok('Administrator cannot reduce the Director rights', await throws(() => q(`select cwems.set_user_permissions('${U.dir}', array['finance.view'])`), /full rights/));
-await as(U.coord); ok('coordinator cannot approve enrolments', await throws(() => q(`select cwems.decide_enrolment('${en}',true)`)));
+await as(U.coord); ok('nothing is left waiting for approval', (await q(`select count(*)::int n from cwems.enrolments where status='requested'`))[0].n === 0);
 // full registration form
 await as(U.dir);
 const rf = (await q(`select cwems.register_full('{"full_name":"Form Widow","nrc":"444444/44/4","approx_age":45,"province":"CB","district":"Chingola","community":"Y"}'::jsonb, '{"next_of_kin":"Son","crops":"Maize"}'::jsonb, array['Farming','Tailoring']) r`))[0].r;
@@ -130,7 +129,8 @@ await as(U.coord); const cx = (await q(`select cwems.request_change('beneficiari
 await as(U.dir); await q(`select cwems.decide_change('${cx}', true, null)`);
 await su(); ok('approved widow delete archives, never erases', (await q(`select is_archived from cwems.beneficiaries where id='${wid}'`))[0].is_archived === true);
 await as(U.me); ok('M&E cannot request budget changes', await throws(() => q(`select cwems.request_change('budgets','${wid}','delete','{}'::jsonb,'x','b')`), /Not permitted/));
-await as(U.dir); ok('invite with a non-CWM email is refused', await throws(() => q(`select cwems.invite_staff('someone@gmail.com','Some One','secretary')`), /CWM email format/));
+await as(U.dir); ok('any valid email is accepted when the Director registers it', (await q(`select cwems.invite_staff('someone@yahoo.com','Some One','secretary') r`))[0].r === 'invited');
+ok('a text that is not an email is refused', await throws(() => q(`select cwems.invite_staff('not-an-email','Some One','secretary')`), /does not look like an email/));
 // remove staff / cancel invite
 await su(); const gone = await user('goofcwm26@gmail.com','secretary');
 await as(U.coord); ok('coordinator cannot remove staff', await throws(() => q(`select cwems.remove_staff('${gone}','Left')`), /Not permitted/));
@@ -149,5 +149,33 @@ await as(U.dir); ok('Director sees everyone online status', (await q(`select cou
 await as(U.coord); ok('others see only their own status', (await q(`select count(*)::int n from cwems.presence`))[0].n === 1);
 await su(); const off = await user('offcwm26@gmail.com','secretary'); await as(U.dir); await q(`select cwems.remove_staff('${off}','Left')`); await as(off); await q(`select cwems.touch_presence()`); await su();
 ok('a removed person is never shown online', (await q(`select count(*)::int n from cwems.presence where user_id='${off}'`))[0].n === 0);
+// direct enrolment details
+await su(); const e1 = (await q(`select e.*, b.status bstatus from cwems.enrolments e join cwems.beneficiaries b on b.id=e.beneficiary_id where e.beneficiary_id='${wid}' and e.status='approved'`))[0];
+ok('enrolled widow gets programme dates and status', !!e1.programme_end && e1.bstatus === 'enrolled');
+await as(U.dir); const w2 = (await q(`select cwems.register_full('{"full_name":"Coord Widow","nrc":"777777/77/7","approx_age":50,"province":"CB","district":"C","community":"Z"}'::jsonb,'{}'::jsonb,array[]::text[]) r`))[0].r;
+await as(U.coord); await q(`select cwems.request_enrolment('${w2.id}','${cohort}')`);
+await su(); ok('a coordinator can enrol a widow without any approval', (await q(`select count(*)::int n from cwems.enrolments where beneficiary_id='${w2.id}' and status='approved'`))[0].n === 1);
+await as(U.coord); ok('the same widow cannot be enrolled twice', await throws(() => q(`select cwems.request_enrolment('${w2.id}','${cohort}')`), /ALREADY_ENROLLED/));
+
+// messages (chat)
+await su(); const chA = await user('chatcwm26@gmail.com','secretary'); const chB = await user('chat2cwm26@gmail.com','media');
+await as(chA); const chM = (await q(`select cwems.send_message('${chB}','Hello private','[]'::jsonb) id`))[0].id; await q(`select cwems.send_message(null,'Hello everyone','[]'::jsonb)`);
+await as(chB); ok('recipient can read a private message', (await q(`select count(*)::int n from cwems.messages where id='${chM}'`))[0].n === 1);
+ok('everyone-message is visible to all staff', (await q(`select count(*)::int n from cwems.messages where recipient_id is null`))[0].n >= 1);
+await as(U.me); ok('a third person cannot read a private message', (await q(`select count(*)::int n from cwems.messages where id='${chM}'`))[0].n === 0);
+await as(U.dir); ok('even the Director cannot read other private messages', (await q(`select count(*)::int n from cwems.messages where id='${chM}'`))[0].n === 0);
+await as(chA); ok('a message cannot be edited', await throws(() => q(`update cwems.messages set body='x' where id='${chM}'`)));
+ok('a message cannot be deleted', await throws(() => q(`delete from cwems.messages where id='${chM}'`)));
+ok('empty message refused', await throws(() => q(`select cwems.send_message(null,'  ','[]'::jsonb)`), /Write a message/));
+ok('cannot message yourself', await throws(() => q(`select cwems.send_message('${chA}','hi','[]'::jsonb)`), /someone else/));
+ok('attachment outside own folder refused', await throws(() => q(`select cwems.send_message(null,'x','[{"path":"${chB}/a.png","name":"a","type":"image/png","size":1}]'::jsonb)`), /Invalid attachment/));
+ok('attachment in own folder accepted', !!(await q(`select cwems.send_message(null,'pic','[{"path":"${chA}/a.png","name":"a.png","type":"image/png","size":1}]'::jsonb) id`))[0].id);
+ok('more than 5 files refused', await throws(() => q(`select cwems.send_message(null,'x',(select jsonb_agg(jsonb_build_object('path','${chA}/'||g)) from generate_series(1,6) g))`), /up to 5/));
+await as(chB); ok('unread count shows new messages', (await q(`select coalesce(sum(n),0)::int n from cwems.unread_counts()`))[0].n >= 3);
+await q(`select cwems.mark_chat_read('all')`); await q(`select cwems.mark_chat_read('${chA}')`);
+ok('reading clears the unread count', (await q(`select coalesce(sum(n),0)::int n from cwems.unread_counts()`))[0].n === 0);
+await as(U.dir); await q(`select cwems.remove_staff('${chB}','Left')`); await as(chA);
+ok('cannot message a removed person', await throws(() => q(`select cwems.send_message('${chB}','hi','[]'::jsonb)`), /not an active/));
+await as(chB); ok('a removed person can no longer read or send', (await q(`select count(*)::int n from cwems.messages`))[0].n === 0 && await throws(() => q(`select cwems.send_message(null,'hi','[]'::jsonb)`), /Not permitted/));
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

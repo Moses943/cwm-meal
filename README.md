@@ -69,3 +69,9 @@ Run supabase/14-remove-staff.sql (remove a person who stopped working; cancel un
 
 ## Step 15
 Run supabase/15-online-status.sql (green dot: who is online). Expose presence and touch_presence.
+
+## Step 16
+Run supabase/16-direct-enrolment-any-email.sql: widows are enrolled at registration with no approval; any email the Director registers may be used.
+
+## Messages (step 17)
+Run `supabase/17-messages.sql`, expose tables `messages`, `chat_reads` and functions `send_message`, `mark_chat_read`, `unread_counts`, `chat_people`, `is_active_staff` in Settings > Data API, then run `notify pgrst, 'reload schema';` alone. Check Storage has a private bucket `chat`.

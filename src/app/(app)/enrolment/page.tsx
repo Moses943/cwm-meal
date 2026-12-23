@@ -35,7 +35,7 @@ export default async function Enrolment({ searchParams }: { searchParams: Promis
       {can('enrolment.request') && <form action={requestEnrolment} className="flex flex-wrap items-end gap-2 rounded-xl border bg-white p-3">
         <label className="text-xs">Widow<select name="beneficiary" className="input" required>{(regs ?? []).map(b => <option key={b.id} value={b.id}>{b.beneficiary_no} · {b.full_name}</option>)}</select></label>
         <label className="text-xs">Cohort<select name="cohort" className="input" required>{(cohorts ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <button className="btn">Request enrolment</button></form>}
+        <button className="btn">Enrol widow</button></form>}
       <section><h2 className="mb-2 font-semibold">Waiting for approval</h2>
         {pending.map(e => (<form key={e.id} action={decideEnrolment} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3 text-sm">
           <input type="hidden" name="id" value={e.id} /><span className="flex-1">{nm(e)} → {(e as any).cohort?.name}{e.requested_by === s.id && <em className="ml-2 text-xs text-amber-600">your request – someone else must approve</em>}</span>

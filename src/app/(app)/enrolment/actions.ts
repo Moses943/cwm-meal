@@ -13,7 +13,7 @@ export async function createCohort(fd: FormData) {
 export async function requestEnrolment(fd: FormData) {
   const { error } = await (await supabaseServer()).rpc('request_enrolment', { p_beneficiary: String(fd.get('beneficiary') ?? ''), p_cohort: String(fd.get('cohort') ?? '') });
   if (error) back(P, friendly(error.message));
-  revalidatePath(P); back(P, 'Enrolment requested. The Project Director must approve it.', true);
+  revalidatePath(P); back(P, 'Widow enrolled. No approval is needed.', true);
 }
 export async function decideEnrolment(fd: FormData) {
   const approve = fd.get('decision') === 'approve';
