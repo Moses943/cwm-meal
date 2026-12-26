@@ -78,3 +78,6 @@ Run `supabase/17-messages.sql`, expose tables `messages`, `chat_reads` and funct
 
 ## Clear Data (step 18)
 Run `supabase/18-clear-data.sql`, expose functions `clear_counts`, `clear_data`, `clear_groups`, reload schema. Director only. Staff, rights, settings and the audit log are never cleared.
+
+## Registration extras (step 19)
+Run `supabase/19-registration-extras.sql` (or RUN-ALL-steps-8-to-19.sql). Expose tables `beneficiary_documents`, `registration_review` and functions `add_beneficiary_document`, `set_registration_review`, `update_beneficiary_profile`, `entry_summary`. Check Storage has a private bucket `beneficiary-docs`.

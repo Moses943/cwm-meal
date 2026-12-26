@@ -1,8 +1,9 @@
 'use server';
 import { supabaseServer } from '@/lib/supabase/server';
 import { formatNrc, nrcDigits } from '@/lib/nrc';
+import { NEW_KEYS } from '@/lib/regfields';
 
-export type RegState = { error?: string; duplicate?: boolean; ok?: { beneficiary_no: string; enrolled?: boolean } };
+export type RegState = { error?: string; duplicate?: boolean; ok?: { beneficiary_no: string; id?: string; enrolled?: boolean; andNew?: boolean } };
 
 const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? null : Number(v));
 
@@ -21,8 +22,9 @@ export async function registerBeneficiary(_: RegState, fd: FormData): Promise<Re
   if (!payload.date_of_birth && !payload.approx_age) return { error: 'Enter date of birth or age.' };
   if (!payload.province || !payload.district || !payload.community) return { error: 'Province, district and community are required.' };
 
-  const extraKeys = ['address', 'phone2', 'next_of_kin', 'next_of_kin_contact', 'highest_qualification', 'literacy', 'previous_training', 'runs_business', 'business_type', 'business_location', 'business_income', 'business_experience', 'business_challenges', 'wants_business', 'land_access', 'owns_land', 'farming_now', 'crops', 'farming_experience', 'water_access', 'farming_equipment', 'livestock_now', 'livestock_types', 'livestock_experience', 'animal_shelter', 'livestock_training_needs'];
+  const extraKeys = [...NEW_KEYS, 'address', 'phone2', 'next_of_kin', 'next_of_kin_contact', 'highest_qualification', 'literacy', 'previous_training', 'runs_business', 'business_type', 'business_location', 'business_income', 'business_experience', 'business_challenges', 'wants_business', 'land_access', 'owns_land', 'farming_now', 'crops', 'farming_experience', 'water_access', 'farming_equipment', 'livestock_now', 'livestock_types', 'livestock_experience', 'animal_shelter', 'livestock_training_needs'];
   const extra: Record<string, string> = {}; for (const k of extraKeys) if (g(k)) extra[k] = g(k);
+  const andNew = fd.get('andnew') === '1';
   const programmes = fd.getAll('programmes').map(String);
   const supabase = await supabaseServer();
   let { data, error } = await supabase.rpc('register_full', { p: payload, p_data: extra, p_programmes: programmes });
@@ -37,10 +39,10 @@ export async function registerBeneficiary(_: RegState, fd: FormData): Promise<Re
   const cohort = g('cohort');
   if (cohort && reg.id) {
     const { error: e2 } = await supabase.rpc('request_enrolment', { p_beneficiary: reg.id, p_cohort: cohort });   // enrols at once, no approval
-    if (e2) return { ok: { beneficiary_no: reg.beneficiary_no }, error: `Registered as ${reg.beneficiary_no}, but not enrolled: ${e2.message.replace(/^[A-Z_]+:\s*/, '')}. You can enrol her on the Enrolment page.` };
-    return { ok: { beneficiary_no: reg.beneficiary_no, enrolled: true } };
+    if (e2) return { ok: { beneficiary_no: reg.beneficiary_no, id: reg.id, andNew }, error: `Registered as ${reg.beneficiary_no}, but not enrolled: ${e2.message.replace(/^[A-Z_]+:\s*/, '')}. You can enrol her on the Enrolment page.` };
+    return { ok: { beneficiary_no: reg.beneficiary_no, id: reg.id, enrolled: true, andNew } };
   }
-  return { ok: { beneficiary_no: reg.beneficiary_no } };
+  return { ok: { beneficiary_no: reg.beneficiary_no, id: reg.id, andNew } };
 }
 
 // Early warning while typing. Returns only true/false, never who owns the NRC.

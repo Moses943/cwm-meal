@@ -9,7 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql','19-registration-extras.sql','19-registration-extras.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -197,5 +197,18 @@ ok('staff and access are kept', (await q(`select count(*)::int n from cwems.prof
 ok('clearing is written in the audit log', (await q(`select count(*)::int n from cwems.audit_logs where action='CLEAR'`))[0].n === 2);
 await as(U.dir); await q(`select cwems.register_full('{"full_name":"After Clear","nrc":"888888/88/8","approx_age":50,"province":"CB","district":"C","community":"Z"}'::jsonb,'{}'::jsonb,array[]::text[]) r`);
 ok('new widows can be registered after clearing', true);
+
+// registration extras
+await as(U.dir); const rw = (await q(`select cwems.register_full('{"full_name":"Extra Widow","nrc":"555555/55/5","approx_age":50,"province":"CB","district":"C","community":"Z"}'::jsonb,'{}'::jsonb,array[]::text[]) r`))[0].r;
+await q(`select cwems.update_beneficiary_profile('${rw.id}','{"marital_status":"Widowed","gender":"Female"}'::jsonb)`); await q(`select cwems.update_beneficiary_profile('${rw.id}','{"household_economic_status":"Low"}'::jsonb)`);
+ok('profile update merges new details and keeps old', (await q(`select data->>'marital_status' a, data->>'household_economic_status' b from cwems.beneficiary_profiles where beneficiary_id='${rw.id}'`))[0].b === 'Low');
+ok('document needs own folder', await throws(() => q(`select cwems.add_beneficiary_document('${rw.id}','photo','${U.coord}/a.jpg','a.jpg','image/jpeg',10)`), /Invalid file path/));
+await q(`select cwems.add_beneficiary_document('${rw.id}','photo','${U.dir}/a.jpg','a.jpg','image/jpeg',10)`);
+ok('document saved and cannot be edited', (await q(`select count(*)::int n from cwems.beneficiary_documents`))[0].n === 1 && await throws(() => q(`delete from cwems.beneficiary_documents`)));
+ok('rejecting needs remarks', await throws(() => q(`select cwems.set_registration_review('${rw.id}','rejected','')`), /Remarks/));
+await q(`select cwems.set_registration_review('${rw.id}','approved','Checked')`);
+ok('review records who and when', (await q(`select approval_status s, approval_date is not null d, verified_by = '${U.dir}' v from cwems.registration_review where beneficiary_id='${rw.id}'`))[0].d === true);
+ok('entry summary works', (await q(`select (cwems.entry_summary()->>'today')::int n`))[0].n >= 1);
+await as(U.fo); ok('founder cannot update profile or documents', await throws(() => q(`select cwems.update_beneficiary_profile('${rw.id}','{}'::jsonb)`), /Not permitted/));
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

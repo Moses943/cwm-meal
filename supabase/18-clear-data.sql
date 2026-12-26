@@ -2,7 +2,7 @@
 -- Never touches: staff accounts, positions, access rights, system settings, and the audit log (which also records every clearing).
 create or replace function cwems.clear_groups() returns jsonb language sql immutable as $$
   select jsonb_build_object(
-    'widows',       array['post_graduation_checks','graduations','testimonials','follow_ups','businesses','business_plans','assessments','training_assessments','training_attendance','food_distributions','welfare_payments','enrolments','consent_records','beneficiary_programmes','beneficiary_profiles','beneficiary_households','beneficiary_identifiers','beneficiaries','beneficiary_counters'],
+    'widows',       array['beneficiary_documents','registration_review','post_graduation_checks','graduations','testimonials','follow_ups','businesses','business_plans','assessments','training_assessments','training_attendance','food_distributions','welfare_payments','enrolments','consent_records','beneficiary_programmes','beneficiary_profiles','beneficiary_households','beneficiary_identifiers','beneficiaries','beneficiary_counters'],
     'mobilisation', array['mobilisation_contacts'],
     'enrolments',   array['enrolments'],
     'training',     array['training_assessments','training_attendance','training_sessions'],
@@ -26,7 +26,7 @@ begin
   for g in select jsonb_object_keys(cwems.clear_groups()) loop
     tot := 0;
     for t in select jsonb_array_elements_text(cwems.clear_groups()->g) loop
-      if t <> 'beneficiary_counters' and t <> 'chat_state' then execute format('select count(*) from cwems.%I', t) into n; tot := tot + n; end if;
+      if t <> 'beneficiary_counters' and t <> 'chat_state' and to_regclass('cwems.'||t) is not null then execute format('select count(*) from cwems.%I', t) into n; tot := tot + n; end if;
     end loop;
     r := r || jsonb_build_object(g, tot);
   end loop;
@@ -41,14 +41,14 @@ begin
   if p_scope = 'all' then
     if btrim(coalesce(p_confirm,'')) <> 'DELETE ALL DATA' then raise exception 'Type DELETE ALL DATA to confirm'; end if;
     for g in select jsonb_object_keys(cwems.clear_groups()) loop
-      for t in select jsonb_array_elements_text(cwems.clear_groups()->g) loop if not (t = any(a)) then a := a || t; end if; end loop;
+      for t in select jsonb_array_elements_text(cwems.clear_groups()->g) loop if not (t = any(a)) and to_regclass('cwems.'||t) is not null then a := a || t; end if; end loop;
     end loop;
     foreach t in array a loop execute format('select count(*) from cwems.%I', t) into n; cnt := cnt || jsonb_build_object(t, n); end loop;
     execute 'truncate table ' || (select string_agg(format('cwems.%I', x), ', ') from unnest(a) x);
   else
     if not (cwems.clear_groups() ? p_scope) then raise exception 'Unknown group'; end if;
     if btrim(coalesce(p_confirm,'')) <> 'DELETE' then raise exception 'Type DELETE to confirm'; end if;
-    select array(select jsonb_array_elements_text(cwems.clear_groups()->p_scope)) into tabs;
+    select array(select x from jsonb_array_elements_text(cwems.clear_groups()->p_scope) x where to_regclass('cwems.'||x) is not null) into tabs;
     foreach t in array tabs loop execute format('alter table cwems.%I disable trigger user', t); end loop;
     begin
       foreach t in array tabs loop
