@@ -4,7 +4,6 @@ export const NEW_FIELDS: RegField[] = [
   { n: 'gender', l: 'Gender', opts: ['Female', 'Male'] },
   { n: 'marital_status', l: 'Marital status', opts: ['Widowed', 'Married', 'Divorced', 'Separated', 'Single'] },
   { n: 'household_economic_status', l: 'Household economic status', opts: ['Very poor', 'Poor', 'Moderate', 'Better off'] },
-  { n: 'existing_skills', l: 'Existing skills' },
   { n: 'work_experience', l: 'Work experience' },
   { n: 'skills_assessment', l: 'Skills assessment', opts: ['None', 'Basic', 'Intermediate', 'Advanced'] },
 ];
