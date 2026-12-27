@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { supabaseServer } from '@/lib/supabase/server';
 
 const back = (msg: string, ok = false, to = '/users') => redirect(`${to}?${ok ? 'ok' : 'err'}=${encodeURIComponent(msg)}`);
-const clean = (m: string) => m.replace(/^.*?(No account|Only an|Only the|You cannot|You are not|Not permitted|That person|Name and email)/, '$1');
+const clean = (m: string) => m.replace(/^.*?(No account|Only an|Only the|You cannot|You are not|Not permitted|That person|Name and email|The login|That login|The password|Person not found)/, '$1');
 
 export async function grantRole(fd: FormData) {
   const email = String(fd.get('email') ?? '').trim(), name = String(fd.get('name') ?? '').trim(), role = String(fd.get('role') ?? '');
@@ -50,4 +50,19 @@ export async function cancelInvite(fd: FormData) {
   const { error } = await (await supabaseServer()).rpc('cancel_invite', { p_email: String(fd.get('email')) });
   if (error) back(clean(error.message), false, to);
   revalidatePath('/users'); revalidatePath('/staff-emails'); back('Invitation removed. That email can no longer create an account.', true, to);
+}
+
+export async function createLogin(fd: FormData) {
+  const name = String(fd.get('name') ?? '').trim(), login = String(fd.get('login') ?? '').trim(), role = String(fd.get('role') ?? '');
+  if (!name || !login || !role) back('Name, login and position are required.');
+  const { data, error } = await (await supabaseServer()).rpc('create_staff_account', { p_full_name: name, p_login: login, p_role: role });
+  if (error) back(clean(error.message));
+  revalidatePath('/users');
+  back(`Login created for ${name}. Login: ${(data as any).login}  Default password: ${(data as any).password}. Give these to ${name}.`, true);
+}
+export async function resetPassword(fd: FormData) {
+  const id = String(fd.get('id')); const pw = String(fd.get('password') ?? '');
+  const { error } = await (await supabaseServer()).rpc('reset_staff_password', { p_user: id, p_password: pw || null });
+  if (error) back(clean(error.message));
+  revalidatePath('/users'); back(pw ? 'New password set.' : 'Password reset to the default (Cwms@2026).', true);
 }

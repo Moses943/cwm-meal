@@ -4,12 +4,16 @@ const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const db = new PGlite();
 await db.exec(`
 create schema auth;
-create table auth.users(id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}', created_at timestamptz default now());
+create table auth.users(id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}', created_at timestamptz default now(), instance_id uuid, aud text, role text, encrypted_password text, email_confirmed_at timestamptz, raw_app_meta_data jsonb, updated_at timestamptz, confirmation_token text, recovery_token text, email_change text, email_change_token_new text, last_sign_in_at timestamptz);
+create table auth.identities(id uuid, provider_id text, user_id uuid, identity_data jsonb, provider text, last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz);
+create schema extensions;
+create function extensions.gen_salt(text) returns text language sql as $$ select 'salt' $$;
+create function extensions.crypt(p text, s text) returns text language sql as $$ select left(s,4)||md5(p||left(s,4)) $$;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true),'')::uuid $$;
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql','19-registration-extras.sql','19-registration-extras.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql','19-registration-extras.sql','19-registration-extras.sql','20-staff-logins.sql','20-staff-logins.sql','21-module-records.sql','21-module-records.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -210,5 +214,39 @@ await q(`select cwems.set_registration_review('${rw.id}','approved','Checked')`)
 ok('review records who and when', (await q(`select approval_status s, approval_date is not null d, verified_by = '${U.dir}' v from cwems.registration_review where beneficiary_id='${rw.id}'`))[0].d === true);
 ok('entry summary works', (await q(`select (cwems.entry_summary()->>'today')::int n`))[0].n >= 1);
 await as(U.fo); ok('founder cannot update profile or documents', await throws(() => q(`select cwems.update_beneficiary_profile('${rw.id}','{}'::jsonb)`), /Not permitted/));
+
+// staff logins
+await as(U.coord); ok('only the Director can create logins', await throws(() => q(`select cwems.create_staff_account('A B','a.b@cwms.org','secretary')`), /Not permitted/));
+await as(U.dir); ok('login format is checked', await throws(() => q(`select cwems.create_staff_account('A B','not an email','secretary')`), /must look like/));
+const lgn = (await q(`select cwems.create_staff_account('Grace Banda','grace.banda@cwms.org','secretary') r`))[0].r;
+ok('login created with the default password', lgn.login === 'grace.banda@cwms.org' && lgn.password === 'Cwms@2026');
+await su(); const gid = (await q(`select id from auth.users where email='grace.banda@cwms.org'`))[0].id;
+ok('the new person has a profile with the chosen position', (await q(`select role, is_active from cwems.profiles where id='${gid}'`))[0].role === 'secretary');
+ok('the password is stored hashed, not as text', (await q(`select encrypted_password <> 'Cwms@2026' h from auth.users where id='${gid}'`))[0].h === true);
+await as(U.dir); ok('the same login cannot be created twice', await throws(() => q(`select cwems.create_staff_account('Grace Again','grace.banda@cwms.org','secretary')`), /already exists/));
+ok('Director sees who is still on the default password', (await q(`select count(*)::int n from cwems.default_password_users() where user_id='${gid}'`))[0].n === 1);
+await q(`select cwems.reset_staff_password('${gid}','Strong#Pass1')`);
+ok('after a new password the person is no longer on the default', (await q(`select count(*)::int n from cwems.default_password_users() where user_id='${gid}'`))[0].n === 0);
+ok('short passwords refused', await throws(() => q(`select cwems.reset_staff_password('${gid}','abc')`), /at least 8/));
+await q(`select cwems.reset_staff_password('${gid}')`);
+ok('reset to default works', (await q(`select count(*)::int n from cwems.default_password_users() where user_id='${gid}'`))[0].n === 1);
+await as(gid); ok('staff cannot change passwords through the system', await throws(() => q(`select cwems.reset_staff_password('${gid}','Mine#12345')`), /Not permitted/));
+await su(); ok('password changes are in the audit log without the password', (await q(`select count(*)::int n from cwems.audit_logs where action in ('PASSWORD_RESET','CREATE_LOGIN') and coalesce(new_value::text,'') not like '%Cwms@2026%'`))[0].n >= 3);
+
+// module records engine
+await as(U.dir); const mr = (await q(`select cwems.save_record('welfare','welfare-requests','WR',null,'${rw.id}','{"type":"Food"}'::jsonb,'k1') r`))[0].r;
+ok('record gets an automatic number', /^WR-\d{4}-001$/.test(mr.record_no));
+ok('second record numbers on', (await q(`select cwems.save_record('welfare','welfare-requests','WR',null,null,'{}'::jsonb,'k2') r`))[0].r.record_no.endsWith('-002'));
+ok('duplicates are refused', await throws(() => q(`select cwems.save_record('welfare','welfare-requests','WR',null,null,'{}'::jsonb,'K1')`), /DUPLICATE/));
+await q(`select cwems.save_record('welfare','welfare-requests','WR','${mr.id}','${rw.id}','{"type":"Clothes"}'::jsonb,'k1')`);
+ok('records can be updated', (await q(`select data->>'type' t from cwems.module_records where id='${mr.id}'`))[0].t === 'Clothes');
+await as(U.me); ok('a person without the right cannot save to that module', await throws(() => q(`select cwems.save_record('welfare','welfare-requests','WR',null,null,'{}'::jsonb)`), /Not permitted/));
+ok('and cannot read it', (await q(`select count(*)::int n from cwems.module_records where module='welfare'`))[0].n === 0);
+await as(U.dir); ok('archiving needs a reason', await throws(() => q(`select cwems.archive_record('${mr.id}','')`), /reason/));
+await q(`select cwems.archive_record('${mr.id}','Entered by mistake')`);
+ok('archived records disappear from lists but stay in the database', (await q(`select count(*)::int n from cwems.module_records where id='${mr.id}'`))[0].n === 0);
+await as(U.dir); ok('login history works for the Director', (await q(`select count(*)::int n from cwems.login_history()`))[0].n >= 1);
+await as(U.acc); ok('login history is refused for others', await throws(() => q(`select * from cwems.login_history()`), /Not permitted/));
+await su(); ok('archived record is kept', (await q(`select is_archived from cwems.module_records where id='${mr.id}'`))[0].is_archived === true);
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

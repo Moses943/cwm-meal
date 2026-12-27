@@ -2,7 +2,7 @@
 -- Never touches: staff accounts, positions, access rights, system settings, and the audit log (which also records every clearing).
 create or replace function cwems.clear_groups() returns jsonb language sql immutable as $$
   select jsonb_build_object(
-    'widows',       array['beneficiary_documents','registration_review','post_graduation_checks','graduations','testimonials','follow_ups','businesses','business_plans','assessments','training_assessments','training_attendance','food_distributions','welfare_payments','enrolments','consent_records','beneficiary_programmes','beneficiary_profiles','beneficiary_households','beneficiary_identifiers','beneficiaries','beneficiary_counters'],
+    'widows',       array['module_records','record_counters','beneficiary_documents','registration_review','post_graduation_checks','graduations','testimonials','follow_ups','businesses','business_plans','assessments','training_assessments','training_attendance','food_distributions','welfare_payments','enrolments','consent_records','beneficiary_programmes','beneficiary_profiles','beneficiary_households','beneficiary_identifiers','beneficiaries','beneficiary_counters'],
     'mobilisation', array['mobilisation_contacts'],
     'enrolments',   array['enrolments'],
     'training',     array['training_assessments','training_attendance','training_sessions'],

@@ -4,7 +4,8 @@ import Link from 'next/link';
 import AutoRefresh from '@/components/auto-refresh';
 import Presence, { isOnline } from '@/components/presence';
 import { ROLE_FALLBACK } from '@/lib/modules';
-import { grantRole, inviteStaff, updateStaff, removeStaff, cancelInvite } from './actions';
+import { grantRole, inviteStaff, updateStaff, removeStaff, cancelInvite, resetPassword } from './actions';
+import CreateLogin from './create-login';
 
 export default async function Users({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const s = await requireSession();
@@ -12,13 +13,15 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   if (!s.permissions.includes('users.manage'))
     return <p className="rounded-lg border bg-white p-4 text-sm">Your role ({s.role.replace(/_/g, ' ')}) cannot manage staff. Only the Project Director and the Administrator can.</p>;
   const supabase = await supabaseServer();
-  const [{ data: rolesRaw }, { data: staff }, { data: pending }, { data: presenceRows }, { data: invites }] = await Promise.all([
+  const [{ data: rolesRaw }, { data: staff }, { data: pending }, { data: presenceRows }, { data: invites }, { data: defPw }] = await Promise.all([
     supabase.from('roles').select('*').order('label'),
     supabase.from('profiles').select('*').order('full_name'),
     supabase.rpc('pending_signups'),
     supabase.from('presence').select('user_id,last_seen_at'),
     supabase.from('staff_invites').select('email,full_name,role').is('claimed_at', null),
+    supabase.rpc('default_password_users'),
   ]);
+  const onDefault = new Set(((defPw ?? []) as { user_id: string }[]).map(x => x.user_id));
   const roles = rolesRaw?.length ? rolesRaw : ROLE_FALLBACK;
   const seenOf = (id: string) => (presenceRows ?? []).find((p: any) => p.user_id === id)?.last_seen_at as string | undefined;
   const onlineNow = (staff ?? []).filter(u => isOnline(seenOf(u.id))).length;
@@ -44,7 +47,11 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
             <button className="btn">Give access</button></form>))}
       </section>
 
-      <section className="space-y-2"><h2 className="font-semibold">Add a person</h2>
+      <section className="space-y-2"><h2 className="font-semibold">Create a login for a new staff member</h2>
+        <p className="text-xs text-slate-500">Type the name and choose the position. The system makes the login and the default password (Cwms@2026) straight away. Give both to the person.</p>
+        <CreateLogin options={newOptions} /></section>
+
+      <section className="space-y-2"><h2 className="font-semibold">Add a person with their own email</h2>
         <p className="text-xs text-slate-500">Type their name, email and role. If they already have an account they get access now. If not, they get it automatically when they sign up with that email.</p>
         <form action={inviteStaff} className="flex flex-wrap items-end gap-2 rounded-xl border bg-white p-3">
           <div className="min-w-40 flex-1"><label className="label">Full name</label><input name="name" className="input" required /></div>
@@ -66,6 +73,10 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                 <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="active" defaultChecked={u.is_active} /> Active</label>
                 <button className="btn">Save</button><Link href={`/users/${u.id}`} className="rounded-md border px-3 py-1.5 text-sm">What they can see and do</Link></>}
             </form>
+            {!u.removed_at && !locked && <details className="px-1"><summary className="cursor-pointer text-xs underline">Password{onDefault.has(u.id) && <span className="ml-1 rounded bg-amber-100 px-1.5 text-amber-800">still the default password</span>}</summary>
+              <form action={resetPassword} className="mt-1 flex flex-wrap items-end gap-2 rounded-lg border bg-slate-50 p-2"><input type="hidden" name="id" value={u.id} />
+                <label className="min-w-48 flex-1 text-xs">New password (leave empty to reset to the default)<input name="password" type="text" autoComplete="off" minLength={8} className="input" placeholder="at least 8 characters" /></label>
+                <button className="btn">Change password</button></form></details>}
             {u.removed_at ? <p className="px-1 text-xs text-red-700">Removed {u.removed_at.slice(0, 10)}: {u.removed_reason}. To give access again, add them again under Add a person.</p>
               : u.id !== s.id && u.role !== 'project_director' && !locked && <details className="px-1"><summary className="cursor-pointer text-xs text-red-700 underline">Remove this person (stopped working)</summary>
                 <form action={removeStaff} className="mt-1 flex flex-wrap items-end gap-2 rounded-lg border border-red-200 bg-red-50 p-2"><input type="hidden" name="id" value={u.id} />
