@@ -2,6 +2,7 @@
 export type Mod = { slug: string; label: string; status: 'live' | 'planned'; phase: number; needs?: string[]; director?: boolean };
 const VIEW = ['beneficiary.view_all'];
 export const MODULES: Mod[] = [
+  { slug: 'accounts', label: 'Accounts', status: 'live', phase: 4, needs: ['accounts.central_view', 'finance.record', 'finance.approve'] },
   { slug: 'dashboard', label: 'Dashboard', status: 'live', phase: 1 },
   { slug: 'data-entry', label: 'Data Entry Dashboard', status: 'live', phase: 1, needs: ['beneficiary.register', 'beneficiary.update', 'me.manage', ...VIEW] },
   { slug: 'mobilisation', label: 'Widows Mobilisation', status: 'live', phase: 2, needs: ['beneficiary.register', ...VIEW] },

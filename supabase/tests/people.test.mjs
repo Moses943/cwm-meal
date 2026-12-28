@@ -13,7 +13,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql','19-registration-extras.sql','19-registration-extras.sql','20-staff-logins.sql','20-staff-logins.sql','21-module-records.sql','21-module-records.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql','19-registration-extras.sql','19-registration-extras.sql','20-staff-logins.sql','20-staff-logins.sql','21-module-records.sql','21-module-records.sql','22-accounts-funding.sql','22-accounts-funding.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -248,5 +248,30 @@ ok('archived records disappear from lists but stay in the database', (await q(`s
 await as(U.dir); ok('login history works for the Director', (await q(`select count(*)::int n from cwems.login_history()`))[0].n >= 1);
 await as(U.acc); ok('login history is refused for others', await throws(() => q(`select * from cwems.login_history()`), /Not permitted/));
 await su(); ok('archived record is kept', (await q(`select is_archived from cwems.module_records where id='${mr.id}'`))[0].is_archived === true);
+
+// accounts stage 1
+await as(U.acc); const dn = (await q(`select cwems.add_donor('Hope Trust','Organisation','0977','') id`))[0].id;
+ok('duplicate donor refused', await throws(() => q(`select cwems.add_donor('hope trust','Church','','')`), /DUPLICATE/));
+const fr = (await q(`select cwems.record_funding(current_date,'${dn}','Grant','',100000,'Bank','BNK1','RC1','First grant') r`))[0].r;
+ok('receipt numbered', /^FR-\d{4}-0001$/.test(fr.receipt_no));
+ok('duplicate bank reference refused', await throws(() => q(`select cwems.record_funding(current_date,'${dn}','Grant','',5,'Bank','bnk1','','x')`), /DUPLICATE/));
+ok('zero amount refused', await throws(() => q(`select cwems.record_funding(current_date,'${dn}','Grant','',0,'Bank','','','x')`), /more than zero/));
+ok('unconfirmed money is not counted', (await q(`select (cwems.central_summary()->>'received')::numeric r, (cwems.central_summary()->>'awaiting_count')::int a`))[0].r == 0);
+ok('recorder cannot confirm own', await throws(() => q(`select cwems.confirm_receipt('${fr.id}')`), /Not permitted|cannot confirm/));
+await as(U.dir); await q(`select cwems.confirm_receipt('${fr.id}')`);
+ok('confirmed money updates the central account', (await q(`select (cwems.central_summary()->>'balance')::numeric b`))[0].b == 100000);
+ok('cannot confirm twice', await throws(() => q(`select cwems.confirm_receipt('${fr.id}')`), /already/));
+await as(U.fo); ok('founder sees central funding', (await q(`select count(*)::int n from cwems.funding_receipts`))[0].n === 1);
+ok('founder cannot record', await throws(() => q(`select cwems.record_funding(current_date,'${dn}','G','',1,'','','','')`), /Not permitted/));
+await as(U.coord); ok('coordinator sees no central funding', (await q(`select count(*)::int n from cwems.funding_receipts`))[0].n === 0);
+ok('coordinator sees no donors', (await q(`select count(*)::int n from cwems.donors`))[0].n === 0);
+ok('coordinator cannot read the summary', await throws(() => q(`select cwems.central_summary()`), /Not permitted/));
+await as(U.me); ok('M&E sees no central funding', (await q(`select count(*)::int n from cwems.funding_receipts`))[0].n === 0);
+await as(U.dir); ok('reversal needs a reason', await throws(() => q(`select cwems.reverse_receipt('${fr.id}','')`), /reason/));
+await q(`select cwems.reverse_receipt('${fr.id}','Wrong amount')`);
+ok('reversed money leaves the balance', (await q(`select cwems.central_balance() b`))[0].b == 0);
+await su(); ok('receipt row is kept after reversal', (await q(`select status from cwems.funding_receipts where id='${fr.id}'`))[0].status === 'reversed');
+ok('funding rows cannot be deleted', await throws(() => q(`delete from cwems.funding_receipts where id='${fr.id}'`), /./));
+await as(U.dir); const mg = (await q(`select cwems.merge_old_finance() n`))[0].n; ok('old finance merge runs and repeats safely', mg >= 0 && (await q(`select cwems.merge_old_finance() n`))[0].n === 0);
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

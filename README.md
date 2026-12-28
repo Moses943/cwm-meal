@@ -80,10 +80,13 @@ Run `supabase/17-messages.sql`, expose tables `messages`, `chat_reads` and funct
 Run `supabase/18-clear-data.sql`, expose functions `clear_counts`, `clear_data`, `clear_groups`, reload schema. Director only. Staff, rights, settings and the audit log are never cleared.
 
 ## Registration extras (step 19)
-Run `supabase/19-registration-extras.sql` (or RUN-ALL-steps-8-to-21.sql). Expose tables `beneficiary_documents`, `registration_review` and functions `add_beneficiary_document`, `set_registration_review`, `update_beneficiary_profile`, `entry_summary`. Check Storage has a private bucket `beneficiary-docs`.
+Run `supabase/19-registration-extras.sql` (or RUN-ALL-steps-8-to-22.sql). Expose tables `beneficiary_documents`, `registration_review` and functions `add_beneficiary_document`, `set_registration_review`, `update_beneficiary_profile`, `entry_summary`. Check Storage has a private bucket `beneficiary-docs`.
 
 ## Staff logins (step 20)
 Run `supabase/20-staff-logins.sql`. Expose functions `create_staff_account`, `reset_staff_password`, `default_password_users`. The Director creates a login in Users; default password `Cwms@2026`; only the Director resets passwords.
 
 ## Module tabs (step 21)
 Run `supabase/21-module-records.sql`. Expose table `module_records` and functions `save_record`, `archive_record`, `can_do`, `login_history`. All data-entry and report tabs run from `src/lib/tabs.ts` through `/t/<tab>`. Records are never hard-deleted: Delete archives with a reason and the audit log keeps it.
+
+## Accounts, stage 1 (step 22)
+Run `supabase/22-accounts-funding.sql`. Expose tables `donors`, `funding_receipts`, `funding_documents` and functions `central_balance`, `add_donor`, `record_funding`, `confirm_receipt`, `reverse_receipt`, `add_funding_document`, `central_summary`, `merge_old_finance`. Central funding is visible only with `accounts.central_view` (Project Director, Founder, Co-Founder, Accounts Officer). Storage bucket `accounts-docs` is private.
