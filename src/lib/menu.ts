@@ -1,4 +1,6 @@
 import { MODULES } from './modules';
+import { TABS } from './tabs';
+import { tabNeeds } from './tabdata';
 // The approved 22-module structure. A tab with href null is not built yet and is shown greyed, never as a fake button.
 export type Tab = { l: string; href: string | null };
 export type Menu = { n: number; label: string; tabs: Tab[] };
@@ -27,7 +29,10 @@ export const MENU: Menu[] = [
   { n: 21, label: 'Clear Data', tabs: [t('Data Selection', '/clear-data'), t('Data Clearing Requests', '/t/clear-requests'), t('Authorisation', '/t/clear-authorisation'), t('Data Clearing History', '/t/clear-history')] },
   { n: 22, label: 'Audit Log', tabs: [t('User Activity', '/audit'), t('Record Changes', '/audit'), t('Login History', '/t/login-history'), t('Approval History', '/t/approval-history'), t('Security History', '/t/security-history'), t('Audit Reports', '/t/audit-reports')] },
 ];
-const pageOf = (href: string) => MODULES.find(m => m.slug === href.slice(1)) ?? MODULES.find(m => m.slug === href.split('/')[1]);
+const pageOf = (href: string): { director?: boolean; needs?: string[] } | undefined => {
+  if (href.startsWith('/t/')) { const tb = TABS.find(x => x.key === href.slice(3)); return { needs: tb ? tabNeeds(tb) : ['settings.manage'] }; }
+  return MODULES.find(m => m.slug === href.slice(1)) ?? MODULES.find(m => m.slug === href.split('/')[1]);
+};
 export const firstHref = (m: Menu) => m.tabs.find(x => x.href)?.href ?? '/dashboard';
 // A module is shown when the person may open at least one of its built tabs.
 export function visibleMenu(perms: string[], role: string): Menu[] {

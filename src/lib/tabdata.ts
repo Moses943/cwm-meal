@@ -3,6 +3,20 @@ import type { Tab } from './tabs';
 import { tabByKey } from './tabs';
 export const WRITE: Record<string, string[]> = { baseline: ['me.manage'], training: ['training.manage'], performance: ['me.manage', 'training.manage'], welfare: ['finance.record', 'finance.approve', 'food.record'], accounts: ['finance.record', 'finance.approve'], budgets: ['budget.manage'], business: ['business.manage'], followups: ['me.manage', 'business.manage'], testimonials: ['me.manage', 'report.approve'], graduation: ['graduation.approve', 'me.manage'], postgrad: ['me.manage'], settings: ['settings.manage'] };
 export const canWrite = (module: string, perms: string[]) => (WRITE[module] ?? ['settings.manage']).some(p => perms.includes(p));
+const FIN = ['finance.view', 'finance.record', 'finance.approve']; const VIEW = ['beneficiary.view_all', 'me.manage'];
+const FIN_TABLES = ['finance_transactions', 'welfare_payments', 'budgets'];
+const AUD = ['audit.view', 'users.manage', 'settings.manage'];
+const STAT: Record<string, string[]> = { 'programme-statistics': VIEW, 'financial-overview': FIN, 'welfare-overview': [...FIN, ...VIEW], 'system-performance': AUD, 'data-quality': [...AUD, ...VIEW] };
+// Who may open a tab: the rights that decide whether the tab is shown and whether its page opens.
+export function tabNeeds(t: Tab): string[] {
+  if (t.kind === 'entry') return t.module === 'settings' ? ['settings.manage'] : [...(WRITE[t.module] ?? []), ...(['welfare', 'accounts', 'budgets'].includes(t.module) ? ['finance.view'] : ['beneficiary.view_all'])];
+  if (t.kind === 'records') { const e = tabByKey(t.from); return e ? tabNeeds(e) : VIEW; }
+  if (t.kind === 'table') return t.need ?? (FIN_TABLES.includes(t.table) ? FIN : t.table === 'audit_logs' ? ['audit.view'] : t.table === 'roles' || t.table === 'profiles' ? ['users.manage'] : VIEW);
+  if (t.kind === 'stats') return STAT[t.key] ?? VIEW;
+  if (t.kind === 'logins') return ['users.manage', 'audit.view'];
+  if (t.kind === 'info') return ['settings.manage', 'users.manage'];
+  return t.kind === 'builder' ? [...VIEW, ...FIN] : VIEW;
+}
 const human = (k: string) => k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 const show = (v: any): string => {
   if (v === null || v === undefined) return '';

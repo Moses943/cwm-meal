@@ -8,7 +8,7 @@ import Flash from '@/app/flash';
 import PrintButton from '@/components/print-button';
 import { Page, Card, Table, Td, Empty, Field } from '@/components/ui';
 import { tabByKey, TABS, type Entry } from '@/lib/tabs';
-import { loadRows, canWrite } from '@/lib/tabdata';
+import { loadRows, canWrite, tabNeeds } from '@/lib/tabdata';
 import { saveRecord, archiveRecord, openReport } from '../actions';
 type SP = { ok?: string; err?: string; edit?: string; q?: string; from?: string; to?: string };
 const cut = (s: string) => (s.length > 70 ? s.slice(0, 70) + '…' : s);
@@ -20,7 +20,7 @@ function Filters({ k, sp }: { k: string; sp: SP }) {
 export default async function TabPage({ params, searchParams }: { params: Promise<{ tab: string }>; searchParams: Promise<SP> }) {
   const s = await requireSession(); const { tab: key } = await params; const sp = await searchParams; const tab = tabByKey(key); if (!tab) notFound();
   const db = await supabaseServer();
-  if (tab.kind === 'table' && tab.need && !tab.need.some(n => s.permissions.includes(n))) return <Page title={tab.title}><p className="rounded-xl border bg-white p-4 text-sm">You do not have access to this report.</p></Page>;
+  if (!tabNeeds(tab).some(n => s.permissions.includes(n))) return <Page title={tab.title}><p className="rounded-xl border bg-white p-4 text-sm">Your position does not have access to this page.</p></Page>;
   if (tab.kind === 'info') return <Page title={tab.title}><Card><div className="space-y-2 text-sm">{tab.text.map((t, i) => <p key={i}>{t}</p>)}<Link href="/backup" className="btn inline-block">Open Backup and Export</Link></div></Card></Page>;
   if (tab.kind === 'stats') {
     const vals = await Promise.all(tab.items.map(async it => {
