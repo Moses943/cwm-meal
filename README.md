@@ -80,7 +80,7 @@ Run `supabase/17-messages.sql`, expose tables `messages`, `chat_reads` and funct
 Run `supabase/18-clear-data.sql`, expose functions `clear_counts`, `clear_data`, `clear_groups`, reload schema. Director only. Staff, rights, settings and the audit log are never cleared.
 
 ## Registration extras (step 19)
-Run `supabase/19-registration-extras.sql` (or RUN-ALL-steps-8-to-23.sql). Expose tables `beneficiary_documents`, `registration_review` and functions `add_beneficiary_document`, `set_registration_review`, `update_beneficiary_profile`, `entry_summary`. Check Storage has a private bucket `beneficiary-docs`.
+Run `supabase/19-registration-extras.sql` (or RUN-ALL-steps-8-to-24.sql). Expose tables `beneficiary_documents`, `registration_review` and functions `add_beneficiary_document`, `set_registration_review`, `update_beneficiary_profile`, `entry_summary`. Check Storage has a private bucket `beneficiary-docs`.
 
 ## Staff logins (step 20)
 Run `supabase/20-staff-logins.sql`. Expose functions `create_staff_account`, `reset_staff_password`, `default_password_users`. The Director creates a login in Users; default password `Cwms@2026`; only the Director resets passwords.
@@ -92,4 +92,7 @@ Run `supabase/21-module-records.sql`. Expose table `module_records` and function
 Run `supabase/22-accounts-funding.sql`. Expose tables `donors`, `funding_receipts`, `funding_documents` and functions `central_balance`, `add_donor`, `record_funding`, `confirm_receipt`, `reverse_receipt`, `add_funding_document`, `central_summary`, `merge_old_finance`. Central funding is visible only with `accounts.central_view` (Project Director, Founder, Co-Founder, Accounts Officer). Storage bucket `accounts-docs` is private.
 
 ## Graduation approval fix (step 23)
-Run `supabase/23-graduation-fix.sql` (or RUN-ALL-steps-8-to-23.sql). No Data API change. If approval fails, the real reason now appears on screen.
+Run `supabase/23-graduation-fix.sql` (or RUN-ALL-steps-8-to-24.sql). No Data API change. If approval fails, the real reason now appears on screen.
+
+## Online bar (step 24)
+Run `supabase/24-online-people.sql`. Expose function `online_people`. The green bar at the top shows who is online (names only).

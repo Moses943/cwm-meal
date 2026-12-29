@@ -29,6 +29,7 @@ export default function RegisterForm({ today, cohorts, me, saved, duration }: { 
       <p className="mt-1 text-2xl font-bold">{state.ok.beneficiary_no}</p>
       {state.ok.enrolled && <p className="mt-1 text-sm text-green-800">Enrolled in the programme. No approval was needed.</p>}
       {state.error && <p className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">{state.error}</p>}
+      {state.ok.id && <div className="mt-4 rounded-lg border-2 border-green-600 bg-white p-3"><p className="mb-1 text-sm font-semibold">Signed Consent Form</p><p className="mb-2 text-xs text-slate-500">Upload the photo or PDF of the form she signed. Photographs and stories are part of taking part in the programme.</p><DocsUploader ben={state.ok.id} me={me} fixed="consent_form" /></div>}
       {state.ok.id && <div className="mt-4 rounded-lg border bg-white p-3"><p className="mb-2 text-sm font-semibold">Add documents now (photograph, NRC copy, forms)</p><DocsUploader ben={state.ok.id} me={me} /></div>}
       <div className="mt-4 flex flex-wrap gap-2 print:hidden">{state.ok.id && <Link href={`/beneficiaries/${state.ok.id}`} className="btn">View record</Link>}<a href="/beneficiaries/new" className="btn">Register another</a><button type="button" onClick={() => window.print()} className="rounded-md border bg-white px-3 py-1.5 text-sm">Print</button></div>
     </div>);

@@ -1,6 +1,7 @@
 import { requireSession } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { fmtDate } from '@/lib/format';
+import DecisionButtons from '@/components/decision-buttons';
 import Flash from '@/app/flash';
 import { decideChange, cancelChange } from './actions';
 const T: Record<string, string> = { beneficiaries: 'Widow record', mobilisation_contacts: 'Mobilisation contact', follow_ups: 'Follow-up', budgets: 'Budget line' };
@@ -20,7 +21,7 @@ export default async function Changes({ searchParams }: { searchParams: Promise<
         {r.action === 'edit' && <table className="w-full text-xs"><tbody>{Object.keys(r.new_values).map(k => <tr key={k} className="border-t"><td className="py-1 pr-2 text-slate-500">{k.replace(/_/g, ' ')}</td><td className="pr-2 line-through">{show(r.old_values[k])}</td><td className="font-medium text-green-800">{show(r.new_values[k])}</td></tr>)}</tbody></table>}
         <p className="text-xs"><b>Reason:</b> {r.reason}</p>
         {canDecide && (r.requested_by !== s.id || s.role === 'project_director') ? <form action={decideChange} className="flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={r.id} /><input name="reason" placeholder="Reason (needed to reject)" className="input w-56" />
-          <button name="decision" value="approve" className="btn">Approve</button><button name="decision" value="reject" className="rounded-md border px-3 py-1.5 text-sm">Reject</button></form>
+          <DecisionButtons /></form>
           : r.requested_by === s.id ? <form action={cancelChange}><input type="hidden" name="id" value={r.id} /><button className="rounded-md border px-3 py-1 text-xs">Cancel my request</button></form> : <p className="text-xs text-amber-700">Waiting for the Director.</p>}</div>))}
       {!pending.length && <p className="text-sm text-slate-400">Nothing is waiting.</p>}</section>
     <section className="space-y-1"><h2 className="font-semibold">Recently decided</h2>

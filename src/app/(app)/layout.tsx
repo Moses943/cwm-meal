@@ -5,10 +5,13 @@ import ModuleTabs from '@/components/module-tabs';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getNotes } from '@/lib/notify';
 import Heartbeat from '@/components/heartbeat';
+import OnlineBar from '@/components/online-bar';
+import { cookies } from 'next/headers';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireSession();
-  const todo = (await getNotes(await supabaseServer(), s)).filter(n => n.kind === 'todo').length;
+  const seenAt = (await cookies()).get(`ns_${s.id}`)?.value ?? '';
+  const todo = (await getNotes(await supabaseServer(), s)).filter(n => n.kind === 'todo' && (!seenAt || !n.when || new Date(n.when).getTime() > new Date(seenAt).getTime())).length;
   let chatN = 0; try { const { data } = await (await supabaseServer()).rpc('unread_counts'); chatN = ((data ?? []) as any[]).reduce((a, x) => a + Number(x.n), 0); } catch {}
   const Bell = <Link href="/notifications" className="relative inline-flex items-center gap-1 text-sm">🔔{todo > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{todo}</span>}<span className="md:hidden"> </span></Link>;
   return (
@@ -32,10 +35,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <form action="/auth/signout" method="post"><button className="mt-2 underline">Sign out</button></form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-4 md:p-6">
+      <main className="min-w-0 flex-1"><OnlineBar me={s.fullName} /><div className="p-4 md:p-6">
         <div className="cwems-letterhead mb-4 hidden items-center gap-3 border-b-2 border-green-800 pb-2 print:flex"><img src="/logo.jpg" alt="" className="h-16 w-16 object-contain" /><div><div className="text-lg font-bold tracking-wide text-green-900">CORNERSTONE WIDOWS MINISTRY</div><div className="text-xs italic text-slate-600">Empowered Widows, Transformed Lives · Psalm 34:18</div><div className="text-xs text-slate-500">Printed {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div></div></div>
         <ModuleTabs perms={s.permissions} role={s.role} />
-        {children}</main>
+        {children}</div></main>
     </div>
   );
 }
