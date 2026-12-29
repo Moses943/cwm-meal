@@ -15,8 +15,8 @@ const rem: F = { n: 'remarks', l: 'Remarks', t: 'area' };
 const E = (key: string, title: string, module: string, prefix: string, fields: F[], extra: Partial<Entry> = {}): Entry => ({ kind: 'entry', key, title, module, prefix, fields, ...extra });
 export const TABS: Tab[] = [
   { kind: 'stats', key: 'programme-statistics', title: 'Programme Statistics', items: [
-    { l: 'Total beneficiaries', table: 'beneficiaries' }, { l: 'Active', table: 'beneficiaries', eq: ['status', 'active'] }, { l: 'Completed', table: 'beneficiaries', eq: ['status', 'completed'] },
-    { l: 'Withdrawn', table: 'beneficiaries', eq: ['status', 'withdrawn'] }, { l: 'Suspended', table: 'beneficiaries', eq: ['status', 'suspended'] }, { l: 'Cohorts', table: 'programme_cohorts' },
+    { l: 'Total beneficiaries', table: 'beneficiaries' }, { l: 'Enrolled', table: 'beneficiaries', eq: ['status', 'enrolled'] }, { l: 'Active', table: 'beneficiaries', eq: ['status', 'active'] }, { l: 'Graduated', table: 'beneficiaries', eq: ['status', 'graduated'] },
+    { l: 'Post-graduation', table: 'beneficiaries', eq: ['status', 'post_graduation'] }, { l: 'Withdrawn', table: 'beneficiaries', eq: ['status', 'withdrawn'] }, { l: 'Cohorts', table: 'programme_cohorts' },
     { l: 'Training sessions', table: 'training_sessions' }, { l: 'Businesses', table: 'businesses' }, { l: 'Graduations', table: 'graduations' }] },
   { kind: 'stats', key: 'financial-overview', title: 'Financial Overview', items: [
     { l: 'Funds received (ZMW)', table: 'finance_transactions', eq: ['kind', 'income'], sum: 'amount_zmw', money: true },

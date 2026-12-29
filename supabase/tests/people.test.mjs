@@ -13,7 +13,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin;
 grant usage on schema public, auth to anon, authenticated;`);
 await db.exec(read('migrations/0002_cwems_schema.sql'));
-for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql','19-registration-extras.sql','19-registration-extras.sql','20-staff-logins.sql','20-staff-logins.sql','21-module-records.sql','21-module-records.sql','22-accounts-funding.sql','22-accounts-funding.sql']) await db.exec(read(f));
+for (const f of ['3a-roles-step1.sql','3b-4-5-combined.sql','6-programme-modules.sql','7-remaining-modules.sql','8-people-finance.sql','8-people-finance.sql','9-director-approvals.sql','9-director-approvals.sql','10-registration-form.sql','10-registration-form.sql','11a-new-positions-step1.sql','11b-new-positions-step2.sql','11b-new-positions-step2.sql','12-registered-emails-only.sql','12-registered-emails-only.sql','13-change-requests.sql','13-change-requests.sql','14-remove-staff.sql','14-remove-staff.sql','15-online-status.sql','15-online-status.sql','16-direct-enrolment-any-email.sql','16-direct-enrolment-any-email.sql','17-messages.sql','17-messages.sql','18-clear-data.sql','18-clear-data.sql','19-registration-extras.sql','19-registration-extras.sql','20-staff-logins.sql','20-staff-logins.sql','21-module-records.sql','21-module-records.sql','22-accounts-funding.sql','22-accounts-funding.sql','23-graduation-fix.sql','23-graduation-fix.sql']) await db.exec(read(f));
 let pass = 0, fail = 0;
 const ok = (n, c) => { (c ? pass++ : fail++); console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const as = async u => { await db.exec(`reset role; select set_config('request.jwt.sub','${u ?? ''}',false); set role authenticated;`); };
@@ -83,6 +83,7 @@ const wid = wd.id ?? wd.beneficiary_id;
 await as(U.dir); const en = (await q(`select cwems.request_enrolment('${wid}','${cohort}') id`))[0].id;
 ok('registered widow is enrolled at once, no approval', (await q(`select status from cwems.enrolments where id='${en}'`))[0].status === 'approved');
 await su(); const adm = await user('ad@x','system_admin'); await as(adm); ok('Administrator cannot reduce the Director rights', await throws(() => q(`select cwems.set_user_permissions('${U.dir}', array['finance.view'])`), /full rights/));
+
 await as(U.coord); ok('nothing is left waiting for approval', (await q(`select count(*)::int n from cwems.enrolments where status='requested'`))[0].n === 0);
 // full registration form
 await as(U.dir);
@@ -156,6 +157,12 @@ ok('a removed person is never shown online', (await q(`select count(*)::int n fr
 // direct enrolment details
 await su(); const e1 = (await q(`select e.*, b.status bstatus from cwems.enrolments e join cwems.beneficiaries b on b.id=e.beneficiary_id where e.beneficiary_id='${wid}' and e.status='approved'`))[0];
 ok('enrolled widow gets programme dates and status', !!e1.programme_end && e1.bstatus === 'enrolled');
+
+// graduation approval through the full chain
+await as(U.dir); const gq0 = (await q(`select cwems.request_graduation('${wid}') id`))[0].id;
+await q(`select cwems.decide_graduation('${gq0}', true, null)`);
+const gz = (await q(`select g.status, g.certificate_no, b.status bs from cwems.graduations g join cwems.beneficiaries b on b.id=g.beneficiary_id where g.id='${gq0}'`))[0];
+ok('Director approves a graduation and gets a certificate number', gz.status === 'approved' && /^CWM-CERT-/.test(gz.certificate_no) && gz.bs === 'graduated');
 await as(U.dir); const w2 = (await q(`select cwems.register_full('{"full_name":"Coord Widow","nrc":"777777/77/7","approx_age":50,"province":"CB","district":"C","community":"Z"}'::jsonb,'{}'::jsonb,array[]::text[]) r`))[0].r;
 await as(U.coord); await q(`select cwems.request_enrolment('${w2.id}','${cohort}')`);
 await su(); ok('a coordinator can enrol a widow without any approval', (await q(`select count(*)::int n from cwems.enrolments where beneficiary_id='${w2.id}' and status='approved'`))[0].n === 1);
@@ -273,5 +280,6 @@ ok('reversed money leaves the balance', (await q(`select cwems.central_balance()
 await su(); ok('receipt row is kept after reversal', (await q(`select status from cwems.funding_receipts where id='${fr.id}'`))[0].status === 'reversed');
 ok('funding rows cannot be deleted', await throws(() => q(`delete from cwems.funding_receipts where id='${fr.id}'`), /./));
 await as(U.dir); const mg = (await q(`select cwems.merge_old_finance() n`))[0].n; ok('old finance merge runs and repeats safely', mg >= 0 && (await q(`select cwems.merge_old_finance() n`))[0].n === 0);
+
 await su(); ok('audit rows written', (await q(`select count(*)::int c from cwems.audit_logs where table_name in ('finance_transactions','budgets','user_permissions')`))[0].c >= 5);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
