@@ -23,7 +23,7 @@ export default function Login() {
     <main className="flex min-h-screen items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border bg-white p-6 shadow-sm">
         <div className="text-center">
-          <img src="/logo.jpg" alt="Cornerstone Widows" className="mx-auto mb-2 h-24 w-24 object-contain" />
+          <img src="/logo.png" alt="Cornerstone Widows" className="mx-auto mb-2 h-24 w-24 object-contain" />
           <div className="text-xs font-semibold tracking-widest text-brand">CORNERSTONE WIDOWS MINISTRY</div>
           <h1 className="mt-1 text-lg font-semibold">Empowerment &amp; Monitoring System</h1>
         </div>

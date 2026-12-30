@@ -25,7 +25,7 @@ export default function Signup() {
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border bg-white p-6 shadow-sm">
-        <div className="text-center"><img src="/logo.jpg" alt="Cornerstone Widows" className="mx-auto mb-2 h-24 w-24 object-contain" /><div className="text-xs font-semibold tracking-widest text-brand">CORNERSTONE WIDOWS MINISTRY</div><h1 className="mt-1 text-lg font-semibold">Create your account</h1>
+        <div className="text-center"><img src="/logo.png" alt="Cornerstone Widows" className="mx-auto mb-2 h-24 w-24 object-contain" /><div className="text-xs font-semibold tracking-widest text-brand">CORNERSTONE WIDOWS MINISTRY</div><h1 className="mt-1 text-lg font-semibold">Create your account</h1>
           <p className="mt-1 text-xs text-slate-500">You will not see any records until the Project Director gives you a role.</p></div>
         <div><label className="label">Full name</label><input className="input" required value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></div>
         <div><label className="label">Email</label><input className="input" type="email" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} autoComplete="username" /></div>
